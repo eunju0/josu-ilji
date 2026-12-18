@@ -176,3 +176,12 @@ button.clue:hover { border-color: var(--yellow); }
   .nb-close { display: inline-block; }
   .title-wrap h1 { font-size: 34px; }
 }
+
+.deduce-top { display: flex; justify-content: space-between; align-items: center; }
+#game .top .ghost { flex: none; }
+.top .pill, .top .brand { white-space: nowrap; }
+@media (max-width: 767px) {
+  .top { flex-wrap: wrap; row-gap: 4px; }
+  .top .nb-toggle { margin-left: auto; }
+  .top .status { order: 5; margin-left: 0; flex-basis: 100%; }
+}

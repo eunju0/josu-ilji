@@ -21,6 +21,7 @@ function visitedCount(p) { return p.choices.filter((_, i) => S.visited[p.id + ':
 /* ---------- 타이틀 ---------- */
 function renderTitle() {
   show('title');
+  const saved = State.load() || {};
   const hasSave = !!State.load();
   $('#title').innerHTML = `
     <div class="title-wrap">
@@ -29,12 +30,12 @@ function renderTitle() {
       <p class="sub">탐정 몰래, 조수가 쓰는 일지</p>
       <div class="title-btns">
         <button class="pill primary" id="btn-new">[ 일지 펼치기 ]</button>
-        ${hasSave ? '<button class="pill" id="btn-continue">[ 이어하기 ]</button>' : ''}
+        ${hasSave ? `<button class="pill" id="btn-continue">${saved.cleared ? '[ 둘러보기 ]' : '[ 이어하기 ]'}</button>` : ''}
         ${hasSave ? '<button class="pill ghost" id="btn-reset">[ 초기화 ]</button>' : ''}
       </div>
     </div>`;
   $('#btn-new').onclick = () => {
-    if (hasSave && !confirm('저장된 일지가 있습니다. 새로 시작하면 지워집니다. 계속할까요?')) return;
+    if (hasSave && !confirm('저장된 일지가 있습니다. 새로 시작하면 클리어 기록까지 지워집니다. 계속할까요?')) return;
     S = State.fresh();
     persist();
     startPrologue();
@@ -42,7 +43,8 @@ function renderTitle() {
   if (hasSave) {
     $('#btn-continue').onclick = () => {
       S = State.load();
-      if (S.screen === 'prologue') startPrologue();
+      if (S.cleared) startGame();
+      else if (S.screen === 'prologue') startPrologue();
       else if (S.screen === 'deduce') startDeduce();
       else if (S.screen === 'ending') startEnding();
       else startGame();
@@ -112,6 +114,7 @@ function startGame() {
   show('game');
   $('#game').innerHTML = `
     <header class="top">
+      <button class="pill small ghost" id="to-title">[ 타이틀로 ]</button>
       <div class="brand">조수일지</div>
       <div class="status"><span class="dot"></span>탐정: 통화 중</div>
       <button class="pill small nb-toggle" id="nb-open">[ 수첩 펴기 ]</button>
@@ -121,6 +124,7 @@ function startGame() {
       <aside id="notebook"></aside>
     </div>`;
   $('#nb-open').onclick = () => $('#notebook').classList.add('open');
+  $('#to-title').onclick = () => { TW.cancel(); renderTitle(); };
   renderLeft();
   renderNotebook();
 }
@@ -142,7 +146,7 @@ function renderMap() {
     return `<button class="room ${done ? 'done' : ''}" data-id="${id}"><b>${p.name}</b><small>조사 ${visitedCount(p)}/${total}</small></button>`;
   };
   $('#left').innerHTML = `
-    <div class="count">단서 ${S.clues.length}/10 · 추리 카드 ${S.cards.length}/3</div>
+    <div class="count">단서 ${S.clues.length}/10 · 추리 카드 ${S.cards.length}/3${S.cleared ? ' · 클리어' : ''}</div>
     <div class="building">
       <div class="floor roof"><span class="fl">옥상</span><div class="rooms">${room('roof')}</div></div>
       <div class="floor"><span class="fl">3층</span><div class="rooms">${room('det')}${room('off3')}</div></div>
@@ -264,7 +268,7 @@ function renderNotebook() {
     <div class="nb-actions">
       <button class="pill wide ${phoneReady() ? '' : 'locked'}" id="phone-btn">[ 탐정님께 전화 ]</button>
       ${S.phone && phoneCard() ? `<div class="call-info">카드 ${phoneCard()} · 남은 전화 ${3 - callsUsed()}번</div>` : ''}
-      <button class="pill primary wide" id="deduce-btn" ${S.cards.length === 3 ? '' : 'disabled'}>[ 추리 시작 ]</button>
+      <button class="pill primary wide" id="deduce-btn" ${S.cards.length === 3 ? '' : 'disabled'}>${S.cleared ? '[ 엔딩 다시 보기 ]' : '[ 추리 시작 ]'}</button>
     </div>`;
   if (wasOpen) nb.classList.add('open');
   $('#nb-close').onclick = () => nb.classList.remove('open');
@@ -279,7 +283,7 @@ function renderNotebook() {
   });
   $('#combine').onclick = combine;
   $('#phone-btn').onclick = callDetective;
-  $('#deduce-btn').onclick = startDeduce;
+  $('#deduce-btn').onclick = () => (S.cleared ? startEnding() : startDeduce());
 }
 
 function combine() {
@@ -347,11 +351,12 @@ function startDeduce() {
   $('#phone-modal').hidden = true;
   $('#deduce').innerHTML = `
     <div class="deduce-wrap">
-      <div class="brand">조수일지</div>
+      <div class="deduce-top"><div class="brand">조수일지</div><button class="pill small ghost" id="d-title">[ 타이틀로 ]</button></div>
       <div class="dcards">${[1, 2, 3].map(n => `<div class="dcard"><div class="dn">${n}</div><div class="dl"></div><div class="dt">${CARDS[n].text}</div><div class="dk">CARD 0${n}</div></div>`).join('')}</div>
       <div class="log" id="d-intro"></div>
       <div id="d-body"></div>
     </div>`;
+  $('#d-title').onclick = () => { TW.cancel(); renderTitle(); };
   TW.play($('#d-intro'), [DEDUCE.intro]);
   askQuestion(0);
 }
@@ -390,7 +395,7 @@ function askQuestion(qi) {
 
 /* ---------- 엔딩 ---------- */
 function startEnding() {
-  S.screen = 'ending';
+  if (!S.cleared) S.screen = 'ending';
   persist();
   $('#phone-modal').hidden = true;
   const used = Object.keys(S.stage).length > 0;
@@ -398,7 +403,7 @@ function startEnding() {
   playPages(pages, {
     stamp: '12.17 목 / 비',
     endLabel: '[ 타이틀로 ]',
-    onEnd: () => { State.clear(); S = null; renderTitle(); }
+    onEnd: () => { S.cleared = true; S.screen = 'game'; persist(); renderTitle(); }
   });
 }
 
