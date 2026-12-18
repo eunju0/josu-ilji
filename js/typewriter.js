@@ -1,6 +1,7 @@
 // 타자기 글씨 효과. 화면을 누르면 한 번에 보인다.
 const TW = (() => {
   let token = null;
+  const CUR = '<span class="cursor"></span>';
   const SPEAKERS = /^(박 씨|최 사장|김 실장|조수|탐정): (.*)$/;
 
   const fmt = t => t.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
@@ -24,8 +25,8 @@ const TW = (() => {
     const onClick = () => { t.skip = true; };
     box.addEventListener('click', onClick);
     try {
-      for (const line of lines) {
-        const { who, body } = parse(line);
+      for (let n = 0; n < lines.length; n++) {
+        const { who, body } = parse(lines[n]);
         const p = document.createElement('p');
         const prefix = who ? `<span class="who">${who}</span>` : '';
         if (who) p.className = 'say';
@@ -35,12 +36,12 @@ const TW = (() => {
           if (t.cancel) return false;
           if (body[i] === '<') { i = body.indexOf('>', i) + 1; continue; }
           i++;
-          p.innerHTML = prefix + body.slice(0, i);
+          p.innerHTML = prefix + body.slice(0, i) + CUR;
           await sleep(body[i - 1] === ' ' ? 0 : 24);
         }
         if (t.cancel) return false;
-        p.innerHTML = prefix + body;
-        if (!t.skip) await sleep(260);
+        p.innerHTML = prefix + body + (n === lines.length - 1 ? CUR : '');
+        if (!t.skip && n < lines.length - 1) await sleep(260);
       }
       return true;
     } finally {
@@ -49,5 +50,27 @@ const TW = (() => {
     }
   }
 
-  return { play, cancel, skip, busy };
+  // 한 줄만 찍는다. 끝에 깜빡이는 커서를 남긴다.
+  async function typeOne(el, body, opts = {}) {
+    cancel();
+    const t = { cancel: false, skip: !!opts.instant };
+    token = t;
+    try {
+      let i = 0;
+      while (i < body.length && !t.skip) {
+        if (t.cancel) return false;
+        if (body[i] === '<') { i = body.indexOf('>', i) + 1; continue; }
+        i++;
+        el.innerHTML = body.slice(0, i) + CUR;
+        await sleep(body[i - 1] === ' ' ? 0 : 24);
+      }
+      if (t.cancel) return false;
+      el.innerHTML = body + CUR;
+      return true;
+    } finally {
+      if (token === t) token = null;
+    }
+  }
+
+  return { play, typeOne, parse, cancel, skip, busy };
 })();

@@ -126,6 +126,7 @@ function renderLeft() {
 }
 
 function renderMap() {
+  $('#left').onclick = null;
   const room = id => {
     const p = placeById(id);
     const open = isOpen(p);
@@ -149,6 +150,7 @@ function renderMap() {
 }
 
 function renderPlace(p) {
+  $('#left').onclick = null;
   const first = !S.entered[p.id];
   $('#left').innerHTML = `
     <div class="place-head"><span class="fl">${p.floor}</span><h2>${p.name}</h2></div>
@@ -174,14 +176,12 @@ function drawChoices(p) {
   document.querySelectorAll('.choice').forEach(b => { b.onclick = () => pick(p, +b.dataset.i); });
 }
 
-async function pick(p, i) {
+// 선택지를 처음 고르면 상태를 바꾸고, 보여 줄 안내 목록을 돌려준다.
+function grant(p, i) {
   const c = p.choices[i];
   const key = p.id + ':' + i;
-  const seen = !!S.visited[key];
-  const log = $('#log');
   const notices = [];
-
-  if (!seen) {
+  if (!S.visited[key]) {
     S.visited[key] = true;
     if (c.clue && !S.clues.includes(c.clue)) {
       S.clues.push(c.clue);
@@ -193,14 +193,14 @@ async function pick(p, i) {
       notices.push({ cls: 'unlock-note', t: UNLOCK_TEXT.phone });
     }
     persist();
-    drawChoices(p);
     renderNotebook();
   } else if (c.clue) {
     notices.push({ cls: 'clue-note dim', t: `▸ 이미 수첩에 적은 단서입니다 · ${NUM[c.clue]} ${CLUES[c.clue].name}` });
   }
+  return notices;
+}
 
-  const done = await TW.play(log, c.lines, { instant: seen });
-  if (!done) return;
+function appendNotices(box, notices) {
   for (const n of notices) {
     const el = document.createElement('p');
     el.className = 'notice ' + n.cls;
@@ -212,8 +212,65 @@ async function pick(p, i) {
     } else {
       el.textContent = n.t;
     }
-    log.appendChild(el);
+    box.appendChild(el);
   }
+}
+
+const hasSpeaker = lines => lines.some(l => TW.parse(l).who);
+
+async function pick(p, i) {
+  const c = p.choices[i];
+  const seen = !!S.visited[p.id + ':' + i];
+  if (hasSpeaker(c.lines)) { playDialogue(p, i, seen); return; }
+  const notices = grant(p, i);
+  drawChoices(p);
+  const log = $('#log');
+  const done = await TW.play(log, c.lines, { instant: seen });
+  if (done) appendNotices(log, notices);
+}
+
+// 대화 장면: 한 줄씩, 화면을 누를 때마다 다음 대사가 나온다.
+function playDialogue(p, i, seen) {
+  const c = p.choices[i];
+  TW.cancel();
+  $('#left').innerHTML = `
+    <div class="dlg-top"><button class="link" id="d-back">‹ 선택지로</button><span class="fl">${p.floor} ${p.name}</span></div>
+    <div class="dlg" id="dlg"></div>
+    <div class="tap-hint" id="d-hint" hidden>화면을 누르면 다음 대사가 나옵니다</div>
+    <button class="pill wide-back" id="d-back2">선택지로 돌아가기</button>`;
+  const box = $('#dlg');
+  const hint = $('#d-hint');
+  let n = 0;
+  let notices = null;
+  const finish = () => { if (!notices) notices = grant(p, i); return notices; };
+  const leave = () => { finish(); TW.cancel(); renderPlace(p); };
+  $('#d-back').onclick = leave;
+  $('#d-back2').onclick = leave;
+
+  async function next() {
+    box.querySelectorAll('.cursor').forEach(x => x.remove());
+    const { who, body } = TW.parse(c.lines[n]);
+    n++;
+    const row = document.createElement('div');
+    row.className = 'dline ' + (who === '조수' ? 'me' : who ? 'other' : 'narr');
+    row.innerHTML = (who ? `<div class="spk">${who}</div>` : '') + '<div class="txt"></div>';
+    box.appendChild(row);
+    hint.hidden = true;
+    const ok = await TW.typeOne(row.querySelector('.txt'), body, { instant: seen });
+    if (!ok) return;
+    if (n < c.lines.length) {
+      if (seen) next();
+      else hint.hidden = false;
+    } else {
+      appendNotices(box, finish());
+    }
+  }
+  $('#left').onclick = e => {
+    if (e.target.closest('button')) return;
+    if (TW.busy()) { TW.skip(); return; }
+    if (!hint.hidden) next();
+  };
+  next();
 }
 
 /* ---------- 수첩 ---------- */
