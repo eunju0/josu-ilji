@@ -253,14 +253,17 @@ function renderNotebook() {
     : `<div class="card"><span class="cn">${n}</span><span class="faint">${CARDS[n].hint}</span></div>`).join('');
   nb.innerHTML = `
     <div class="nb-head"><h3>수첩</h3><button class="pill small nb-close" id="nb-close">[ 닫기 ]</button></div>
-    <div class="nb-sec">단서 ${S.clues.length}/10 <small>두 개를 골라 조합합니다</small></div>
+    <div class="nb-sec">단서 ${S.clues.length}/10</div>
+    <p class="nb-guide">단서 두 개를 골라 [ 조합하기 ]를 누르면 추리 카드가 만들어집니다.</p>
     <div class="clues">${slots.join('')}</div>
     <div class="nb-msg" id="nb-msg">${esc(nbMsg)}</div>
     <button class="pill primary wide" id="combine" ${sel.length === 2 ? '' : 'disabled'}>[ 조합하기 ]</button>
     <div class="nb-sec">추리 카드 ${S.cards.length}/3</div>
     <div class="cards">${cards}</div>
+    ${S.phone ? '<p class="nb-guide">추리 카드마다 탐정님께 전화를 세 번까지 걸 수 있습니다. 카드를 만들면 다음 카드 차례에 다시 걸 수 있습니다.</p>' : ''}
     <div class="nb-actions">
-      <button class="pill wide ${S.phone ? '' : 'locked'}" id="phone-btn">[ 탐정님께 전화 ]</button>
+      <button class="pill wide ${phoneReady() ? '' : 'locked'}" id="phone-btn">[ 탐정님께 전화 ]</button>
+      ${S.phone && phoneCard() ? `<div class="call-info">카드 ${phoneCard()} · 남은 전화 ${3 - callsUsed()}번</div>` : ''}
       <button class="pill primary wide" id="deduce-btn" ${S.cards.length === 3 ? '' : 'disabled'}>[ 추리 시작 ]</button>
     </div>`;
   if (wasOpen) nb.classList.add('open');
@@ -296,13 +299,25 @@ function combine() {
 }
 
 /* ---------- 전화 ---------- */
+// 전화를 걸 차례인 카드: 아직 만들지 못한 카드 중 번호가 가장 작은 것
+function phoneCard() { return [1, 2, 3].find(n => !S.cards.includes(n)); }
+function callsUsed() { return S.stage[phoneCard()] || 0; }
+function phoneReady() { return S.phone && !!phoneCard() && callsUsed() < 3; }
+
 async function callDetective() {
   if (!S.phone) { nbMsg = '탐정사무소에 가 봐야겠습니다.'; renderNotebook(); return; }
-  const card = [1, 2, 3].find(n => !S.cards.includes(n));
+  const card = phoneCard();
   if (!card) { nbMsg = '이제 전화로 여쭐 것은 없습니다.'; renderNotebook(); return; }
-  const stage = Math.min((S.stage[card] || 0) + 1, 3);
+  if (callsUsed() >= 3) {
+    nbMsg = '이 카드에 걸 수 있는 전화를 모두 걸었습니다. 카드를 만들면 다음 카드 차례에 다시 걸 수 있습니다.';
+    renderNotebook();
+    return;
+  }
+  const stage = callsUsed() + 1;
   S.stage[card] = stage;
+  nbMsg = stage === 3 ? '이 카드에 걸 수 있는 전화를 모두 걸었습니다. 카드를 만들면 다음 카드 차례에 다시 걸 수 있습니다.' : '';
   persist();
+  renderNotebook();
   const modal = $('#phone-modal');
   modal.hidden = false;
   modal.innerHTML = `
