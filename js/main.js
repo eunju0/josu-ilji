@@ -78,8 +78,14 @@ function playPages(pages, opts) {
   async function showPage() {
     hint.hidden = true;
     endBtn.hidden = true;
-    const done = await TW.play(box, pages[idx]);
+    // 앞 쪽은 회색으로 남기고, 커서는 새 쪽에만 둔다
+    box.querySelectorAll('.cursor').forEach(x => x.remove());
+    Array.from(box.children).forEach(x => x.classList.add('old'));
+    const follow = setInterval(() => window.scrollTo(0, document.body.scrollHeight), 150);
+    const done = await TW.play(box, pages[idx], { append: true });
+    clearInterval(follow);
     if (!done) return;
+    window.scrollTo(0, document.body.scrollHeight);
     if (idx === pages.length - 1) endBtn.hidden = false;
     else hint.hidden = false;
   }
@@ -327,7 +333,7 @@ function startDeduce() {
   $('#deduce').innerHTML = `
     <div class="deduce-wrap">
       <div class="brand">조수일지</div>
-      <div class="cards deduce-cards">${[1, 2, 3].map(n => `<div class="card made"><span class="cn">${n}</span><span>${CARDS[n].text}</span></div>`).join('')}</div>
+      <div class="dcards">${[1, 2, 3].map(n => `<div class="dcard"><div class="dn">${n}</div><div class="dl"></div><div class="dt">${CARDS[n].text}</div><div class="dk">CARD 0${n}</div></div>`).join('')}</div>
       <div class="log" id="d-intro"></div>
       <div id="d-body"></div>
     </div>`;
@@ -375,6 +381,7 @@ function startEnding() {
   const used = Object.keys(S.stage).length > 0;
   const pages = [[ENDING_FIRST], [used ? ENDING_CALL_USED : ENDING_CALL_UNUSED], ...ENDING_REST];
   playPages(pages, {
+    stamp: '12.17 목 / 비',
     endLabel: '[ 타이틀로 ]',
     onEnd: () => { State.clear(); S = null; renderTitle(); }
   });
