@@ -27,20 +27,24 @@ const TW = (() => {
     try {
       for (let n = 0; n < lines.length; n++) {
         const { who, body } = parse(lines[n]);
-        const p = document.createElement('p');
-        const prefix = who ? `<span class="who">${who}</span>` : '';
-        if (who) p.className = 'say';
+        let p = document.createElement(who ? 'div' : 'p');
+        let target = p;
+        if (who) {
+          p.className = 'dline ' + (who === '조수' ? 'me' : 'other');
+          p.innerHTML = `<div class="spk">${who}</div><div class="txt"></div>`;
+          target = p.querySelector('.txt');
+        }
         box.appendChild(p);
         let i = 0;
         while (i < body.length && !t.skip) {
           if (t.cancel) return false;
           if (body[i] === '<') { i = body.indexOf('>', i) + 1; continue; }
           i++;
-          p.innerHTML = prefix + body.slice(0, i) + CUR;
+          target.innerHTML = body.slice(0, i) + CUR;
           await sleep(body[i - 1] === ' ' ? 0 : 24);
         }
         if (t.cancel) return false;
-        p.innerHTML = prefix + body + (n === lines.length - 1 ? CUR : '');
+        target.innerHTML = body + (n === lines.length - 1 ? CUR : '');
         if (!t.skip && n < lines.length - 1) await sleep(260);
       }
       return true;

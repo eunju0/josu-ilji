@@ -216,61 +216,14 @@ function appendNotices(box, notices) {
   }
 }
 
-const hasSpeaker = lines => lines.some(l => TW.parse(l).who);
-
 async function pick(p, i) {
   const c = p.choices[i];
   const seen = !!S.visited[p.id + ':' + i];
-  if (hasSpeaker(c.lines)) { playDialogue(p, i, seen); return; }
   const notices = grant(p, i);
   drawChoices(p);
   const log = $('#log');
   const done = await TW.play(log, c.lines, { instant: seen });
   if (done) appendNotices(log, notices);
-}
-
-// 대화 장면: 한 줄씩, 화면을 누를 때마다 다음 대사가 나온다.
-function playDialogue(p, i, seen) {
-  const c = p.choices[i];
-  TW.cancel();
-  $('#left').innerHTML = `
-    <div class="dlg-top"><button class="link" id="d-back">‹ 선택지로</button><span class="fl">${p.floor} ${p.name}</span></div>
-    <div class="dlg" id="dlg"></div>
-    <div class="tap-hint" id="d-hint" hidden>화면을 누르면 다음 대사가 나옵니다</div>
-    <button class="pill wide-back" id="d-back2">선택지로 돌아가기</button>`;
-  const box = $('#dlg');
-  const hint = $('#d-hint');
-  let n = 0;
-  let notices = null;
-  const finish = () => { if (!notices) notices = grant(p, i); return notices; };
-  const leave = () => { finish(); TW.cancel(); renderPlace(p); };
-  $('#d-back').onclick = leave;
-  $('#d-back2').onclick = leave;
-
-  async function next() {
-    box.querySelectorAll('.cursor').forEach(x => x.remove());
-    const { who, body } = TW.parse(c.lines[n]);
-    n++;
-    const row = document.createElement('div');
-    row.className = 'dline ' + (who === '조수' ? 'me' : who ? 'other' : 'narr');
-    row.innerHTML = (who ? `<div class="spk">${who}</div>` : '') + '<div class="txt"></div>';
-    box.appendChild(row);
-    hint.hidden = true;
-    const ok = await TW.typeOne(row.querySelector('.txt'), body, { instant: seen });
-    if (!ok) return;
-    if (n < c.lines.length) {
-      if (seen) next();
-      else hint.hidden = false;
-    } else {
-      appendNotices(box, finish());
-    }
-  }
-  $('#left').onclick = e => {
-    if (e.target.closest('button')) return;
-    if (TW.busy()) { TW.skip(); return; }
-    if (!hint.hidden) next();
-  };
-  next();
 }
 
 /* ---------- 수첩 ---------- */
