@@ -35,7 +35,7 @@ const TW = (() => {
         let p = document.createElement(who ? 'div' : 'p');
         let target = p;
         if (who) {
-          p.className = 'dline ' + (who === '조수' ? 'me' : 'other');
+          p.className = 'dline ' + (who === '조수' ? 'me' : who === '탐정' ? 'other det' : 'other');
           p.innerHTML = `<div class="spk">${who}</div><div class="txt"></div>`;
           target = p.querySelector('.txt');
         }

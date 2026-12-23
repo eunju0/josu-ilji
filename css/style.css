@@ -10,6 +10,7 @@
   --faint: #7d7463;
   --green: #a8d98a;
   --red: #ffb4a9;
+  --brown: #a8713f;
   --serif: 'Gowun Batang', serif;
   --sans: 'Gowun Dodum', sans-serif;
   --mono: 'Space Mono', 'Gowun Dodum', monospace;
@@ -154,6 +155,8 @@ button.room:hover { background: var(--yellow-dim); }
 .dline.me .spk { color: var(--yellow); }
 .dline .txt { border-left: 2px solid var(--line); padding-left: 12px; }
 .dline.me .txt { border-left-color: var(--yellow); }
+.dline.det .spk { color: var(--brown); }
+.dline.det .txt { border-left-color: var(--brown); }
 .unlock-note { display: flex; align-items: center; gap: 10px; color: var(--yellow); border: 1.5px dashed var(--yellow); border-radius: 6px; padding: 8px 14px; margin: 14px 0 0; font-size: 13px; }
 .unlock-note i { font-style: normal; background: var(--yellow); color: #1b1703; padding: 0 8px; border-radius: 3px; flex: none; }
 

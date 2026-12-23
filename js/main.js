@@ -512,7 +512,7 @@ function showCallLog() {
   TW.cancel();
   const line = l => {
     const { who, body } = TW.parse(l);
-    return who ? `<div class="dline ${who === '조수' ? 'me' : 'other'}"><div class="spk">${who}</div><div class="txt">${body}</div></div>` : `<p>${body}</p>`;
+    return who ? `<div class="dline ${who === '조수' ? 'me' : who === '탐정' ? 'other det' : 'other'}"><div class="spk">${who}</div><div class="txt">${body}</div></div>` : `<p>${body}</p>`;
   };
   const made = cardNos().filter(n => callsUsed(n));
   let card = made.includes(lastCall) ? lastCall : made[0];
