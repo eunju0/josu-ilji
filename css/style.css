@@ -185,7 +185,8 @@ button.room:hover { background: var(--yellow-dim); }
 .modal h4 { margin: 18px 0 10px; font-weight: 400; }
 
 /* 프롤로그, 엔딩 */
-#story { cursor: pointer; }
+/* 화면 아무 곳이나 눌러 넘긴다: 모바일의 파란 탭 표시와 글자 선택을 끈다 */
+#story { cursor: pointer; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
 .story-text { margin-top: 20px; font-size: 16px; line-height: 2; min-height: 220px; }
 .story-text > .old, .story-text .old .txt { color: var(--faint); }
 .story-foot { margin-top: auto; padding-top: 32px; text-align: center; }
