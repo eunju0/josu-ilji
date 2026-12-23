@@ -48,12 +48,10 @@ p { margin: 0 0 10px; }
 .bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 45px; color: var(--faint); }
 header.bar { padding-bottom: 12px; border-bottom: 1px solid var(--line); }
 footer.bar { margin-top: auto; border-top: 1px solid var(--line); padding-top: 4px; min-height: 40px; }
-.bar-right { display: flex; align-items: center; gap: 8px; }
 .link { display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; padding: 4px 0; font-weight: 700; font-size: 14px; color: var(--gray); }
 .link:hover { color: var(--text); }
 .link.brand { font-family: var(--serif); font-size: 18px; color: var(--text); }
 .link.brand .ic { color: var(--yellow); }
-.icon-btn { width: 36px; height: 32px; display: grid; place-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; color: var(--gray); }
 .kicker { color: var(--yellow); }
 .h-page { font-size: 24px; margin: 4px 0 6px; }
 .list-title { margin-top: 28px; }
@@ -80,7 +78,6 @@ footer.bar { margin-top: auto; border-top: 1px solid var(--line); padding-top: 4
 .board .pin { fill: #f0c94a; }
 .board text { fill: #f0c02c; font: 700 52px var(--sans); }
 .badge { display: inline-block; margin-top: 24px; padding: 1px 16px; border-radius: 20px; border: 1px solid var(--yellow); background: var(--yellow-dim); color: var(--yellow-soft); font-size: 12px; }
-.badge.green { background: var(--green); border-color: var(--green); color: #1c2b12; margin-top: 16px; }
 .hero h1 { font-size: 34px; color: var(--yellow); margin: 12px 0 2px; }
 .sub { color: var(--gray); margin: 0 0 24px; }
 .recent { display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 24px; padding: 16px; text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
@@ -95,6 +92,7 @@ footer.bar { margin-top: auto; border-top: 1px solid var(--line); padding-top: 4
 .filter.on { background: var(--yellow); border-color: var(--yellow); color: #1b1703; }
 .wide-only { display: none; }
 .cases { display: flex; flex-direction: column; gap: 16px; }
+.reset-all { align-self: center; margin-top: 32px; }
 .case { display: flex; flex-direction: column; width: 100%; text-align: left; padding: 18px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
 button.case:hover { border-color: var(--yellow); }
 .case.active, .case.new { border-color: var(--yellow); }
@@ -103,7 +101,8 @@ button.case:hover { border-color: var(--yellow); }
 .case-top .no { color: var(--yellow-soft); margin-right: 6px; }
 .chip { display: inline-flex; align-items: center; gap: 4px; padding: 0 9px; border-radius: 20px; background: var(--line); }
 .chip.active, .chip.new { background: var(--yellow-dim); border: 1px solid var(--yellow); color: var(--yellow-soft); }
-.chip.solved { background: var(--green); color: #1c2b12; }
+.clear-mark { width: 20px; height: 20px; flex: none; vertical-align: middle; fill: none; stroke: var(--green); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.hero .clear-mark { width: 36px; height: 36px; margin-top: 14px; stroke-width: 1.8; }
 .clue-n { color: var(--yellow); white-space: nowrap; }
 .case.solved .clue-n, .case.locked .clue-n { color: var(--gray); }
 .case-title { font-family: var(--serif); font-weight: 700; font-size: 18px; margin-top: 16px; }

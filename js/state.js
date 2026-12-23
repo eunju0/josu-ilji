@@ -44,11 +44,12 @@ const State = (() => {
     data[id] = s;
     put(KEY, data);
   }
-  function clear(id) {
-    const data = all();
-    delete data[id];
-    put(KEY, data);
-    try { localStorage.removeItem(OLD_KEY); } catch (e) { /* 무시 */ }
+  // 모든 사건의 기록을 지운다
+  function clearAll() {
+    try {
+      localStorage.removeItem(KEY);
+      localStorage.removeItem(OLD_KEY);
+    } catch (e) { /* 무시 */ }
   }
-  return { load, save, clear, fresh };
+  return { load, save, clearAll, fresh };
 })();

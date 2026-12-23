@@ -30,6 +30,8 @@ const ICON = {
   phone: '<path d="M5 4h4l2 5-3 2a12 12 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>'
 };
 const icon = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
+// 클리어 표시: 초록색 선으로 그린 열린 동그라미 체크
+const CLEAR_MARK = '<svg class="clear-mark" viewBox="0 0 24 24" role="img" aria-label="클리어"><path d="M20.5 9a9.5 9.5 0 1 1-4-5.4"/><path d="M7.5 11.5l4 4L22 4"/></svg>';
 
 // 표지 그림: 물음표를 둘러싼 증거 보드
 const BOARD = (() => {
@@ -137,7 +139,7 @@ function renderList() {
   const count = g => rows.filter(r => g === 'all' || group(r.st) === g).length;
   const rank = { active: 0, new: 0, solved: 1, locked: 2 };
   const shown = rows.filter(r => filter === 'all' || group(r.st) === filter).sort((a, b) => rank[a.st] - rank[b.st]);
-  const chip = { active: '진행 중', new: '새 사건', solved: '클리어', locked: icon('lock') + '잠김' };
+  const chip = { active: '진행 중', new: '새 사건', solved: CLEAR_MARK, locked: icon('lock') + '잠김' };
 
   const card = ({ c, st }) => {
     const n = clueCount(c);
@@ -146,7 +148,7 @@ function renderList() {
     const action = { active: '이어하기', new: '일지 펼치기', solved: '둘러보기' }[st];
     const tag = locked ? 'div' : 'button';
     return `<${tag} class="case ${st}" data-id="${c.id}">
-      <span class="case-top mono"><span><span class="no">사건 ${Number(c.no)}</span><span class="chip ${st}">${chip[st]}</span></span>
+      <span class="case-top mono"><span><span class="no">사건 ${Number(c.no)}</span>${st === 'solved' ? chip[st] : `<span class="chip ${st}">${chip[st]}</span>`}</span>
         <span class="clue-n">${c.comingSoon ? '' : `단서 ${n.have}/${n.total}`}</span></span>
       <span class="case-title">${c.chapter}. ${c.title}</span>
       ${summary ? `<span class="case-desc">${summary}</span>` : ''}
@@ -161,8 +163,15 @@ function renderList() {
       <div class="filters">${[['all', '전체'], ['active', '진행 중'], ['solved', '클리어'], ['locked', '잠김']]
         .map(([k, t]) => `<button class="filter ${filter === k ? 'on' : ''}" data-f="${k}" aria-pressed="${filter === k}">${t}<span class="wide-only"> (${count(k)})</span></button>`).join('')}</div>
       <div class="cases">${shown.map(card).join('') || '<p class="muted">해당하는 사건이 없습니다.</p>'}</div>
+      <button class="link reset-all" id="l-reset">${icon('reset')}전체 초기화</button>
     </div>`;
   $('#l-back').onclick = renderTitle;
+  $('#l-reset').onclick = () => {
+    if (!confirm('모든 사건의 저장된 일지를 지웁니다. 전체 초기화할까요?')) return;
+    State.clearAll();
+    filter = 'all';
+    renderList();
+  };
   document.querySelectorAll('.filter').forEach(b => { b.onclick = () => { filter = b.dataset.f; renderList(); }; });
   document.querySelectorAll('button.case').forEach(b => { b.onclick = () => resume(CASES.find(c => c.id === b.dataset.id)); });
 }
@@ -237,19 +246,12 @@ function startGame() {
   $('#game').innerHTML = `
     <div class="page">
       <header class="bar"><button class="link" id="g-back">${icon('back')}사건 목록</button>
-        <span class="bar-right"><span class="mono accent">사건 ${Number(C.no)}</span><button class="icon-btn" id="g-reset" aria-label="초기화" title="초기화">${icon('reset')}</button></span></header>
+        <span class="mono accent">사건 ${Number(C.no)}</span></header>
       <div class="date-stamp mono">${C.stamp}</div>
       <h2 class="h-page">${C.title}</h2>
       <main id="main"></main>
     </div>`;
   $('#g-back').onclick = renderList;
-  $('#g-reset').onclick = () => {
-    if (!confirm('저장된 일지를 모두 지웁니다. 초기화할까요?')) return;
-    State.clear(C.id);
-    openCase(C);
-    persist();
-    startPrologue();
-  };
   renderMain();
   renderNotebook();
 }
@@ -640,7 +642,7 @@ function startSolved() {
       <header class="bar"><button class="link" id="v-back">${icon('back')}사건 목록</button><span class="mono accent">사건 ${Number(C.no)} · 클리어</span></header>
       <div class="hero">
         <div class="seal">${icon('unlock')}</div>
-        <div class="badge green mono">클리어</div>
+        ${CLEAR_MARK}
         <h2 class="h-page">${C.chapter}. ${C.title}</h2>
         <p class="answer">${e.first.replace(/ 그때 전화가 울립니다\.$/, '')}</p>
         <section class="panel diary">
