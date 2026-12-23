@@ -4,6 +4,8 @@ let S = null;              // 그 사건의 진행 상태
 let view = { mode: 'map', place: null };
 let sel = [];
 let nbMsg = '';
+let callPick = null;     // 전화하려고 고른 카드
+let lastCall = null;     // 마지막으로 전화한 카드
 let filter = 'all';
 
 const $ = s => document.querySelector(s);
@@ -121,7 +123,6 @@ function renderTitle() {
           <span class="mono accent">단서 ${n.have}/${n.total}</span>
         </button>
       </div>
-      <footer class="bar mono"><span>${detective(State.load(cur.id))}</span></footer>
     </div>`;
   $('#btn-list').onclick = renderList;
   if (recent) $('#btn-continue').onclick = () => resume(recent);
@@ -230,6 +231,8 @@ function startGame() {
   view = { mode: 'map', place: null };
   sel = [];
   nbMsg = '';
+  callPick = null;
+  lastCall = null;
   show('game');
   $('#game').innerHTML = `
     <div class="page">
@@ -420,8 +423,8 @@ function renderNotebook() {
     <button class="btn primary block" id="combine" ${sel.length === 2 ? '' : 'disabled'}>조합하기</button>
     <div class="nb-sec mono">추리 카드 ${S.cards.length}/${cardNos().length}</div>
     <div class="cards">${cards}</div>
-    ${S.phone ? '<p class="nb-guide">전화는 추리 카드 한 장마다 3번씩, 모두 9번까지 걸 수 있습니다. 카드 하나를 완성하면 다음 카드의 전화 3번이 새로 열립니다.</p>' : ''}
-    <button class="btn block ${phoneReady() ? '' : 'locked'}" id="phone-btn">${icon('phone')}탐정님께 전화</button>
+    ${S.phone ? '<p class="nb-guide">전화는 추리 카드 한 장마다 3번씩, 모두 9번까지 걸 수 있습니다. 힌트가 필요한 카드를 골라 전화하세요.</p>' : ''}
+    <button class="btn block ${phoneReady() ? '' : 'locked'}" id="phone-btn">${icon('phone')}탐정님께 전화${S.phone && phoneCard() ? ` · 카드 ${phoneCard()}` : ''}</button>
     ${S.phone ? callTable() : ''}
     ${Object.keys(S.stage).length ? '<button class="btn block" id="log-btn">지난 통화 보기</button>' : ''}
     <button class="btn primary block" id="deduce-btn" ${ready ? '' : 'disabled'}>${S.cleared ? '엔딩 다시 보기' : '추리 시작'}</button>`;
@@ -438,6 +441,9 @@ function renderNotebook() {
   });
   $('#combine').onclick = combine;
   $('#phone-btn').onclick = callDetective;
+  nb.querySelectorAll('.call-table button').forEach(b => {
+    b.onclick = () => { callPick = +b.dataset.n; nbMsg = ''; renderNotebook(); };
+  });
   if ($('#log-btn')) $('#log-btn').onclick = showCallLog;
   $('#deduce-btn').onclick = () => (S.cleared ? startSolved() : startDeduce());
 }
@@ -459,22 +465,25 @@ function combine() {
 }
 
 /* ---------- 전화 ---------- */
-// 전화를 걸 차례인 카드: 아직 만들지 못한 카드 중 번호가 가장 작은 것
-function phoneCard() { return cardNos().find(n => !S.cards.includes(n)); }
-function callsUsed() { return S.stage[phoneCard()] || 0; }
-function phoneReady() { return S.phone && !!phoneCard() && callsUsed() < 3; }
-const NO_MORE = '이 카드의 전화 3번을 모두 썼습니다. 이 카드를 완성하면 다음 카드의 전화 3번이 열립니다.';
+// 아직 만들지 못했고 전화가 남은 카드만 고를 수 있다
+const callsUsed = n => S.stage[n] || 0;
+const callable = n => !S.cards.includes(n) && callsUsed(n) < 3;
+// 고른 카드. 고를 수 없게 되면 번호가 가장 작은 카드로 넘어간다
+function phoneCard() {
+  return cardNos().includes(callPick) && callable(callPick) ? callPick : cardNos().find(callable);
+}
+function phoneReady() { return S.phone && !!phoneCard(); }
 
 function callDetective() {
   const say = msg => { nbMsg = msg; renderNotebook(); };
   if (!S.phone) return say('탐정사무소에 가 봐야겠습니다.');
   const card = phoneCard();
-  if (!card) return say('이제 전화로 여쭐 것은 없습니다.');
-  if (callsUsed() >= 3) return say(NO_MORE);
-  const stage = callsUsed() + 1;
+  if (!card) return say(S.cards.length === cardNos().length ? '이제 전화로 여쭐 것은 없습니다.' : '남은 카드의 전화를 모두 썼습니다.');
+  const stage = callsUsed(card) + 1;
   S.stage[card] = stage;
+  callPick = lastCall = card;
   persist();
-  say(stage === 3 ? NO_MORE : '');
+  say(stage === 3 ? `카드 ${card}의 전화 3번을 모두 썼습니다.` : '');
   TW.cancel();
   const modal = $('#phone-modal');
   modal.hidden = false;
@@ -488,33 +497,57 @@ function callDetective() {
   TW.play($('#phone-log'), C.phone[card][stage]);
 }
 
-// 카드별로 남은 전화를 한눈에
+// 카드별로 남은 전화를 한눈에. 눌러서 전화할 카드를 고른다
 function callTable() {
   return `<ul class="call-table">${cardNos().map(n => {
-    const used = S.stage[n] || 0;
-    const state = S.cards.includes(n) ? '완성' : n === phoneCard() ? `${3 - used}번 남음` : '대기';
-    return `<li class="${n === phoneCard() ? 'on' : ''}"><span>카드 ${n}</span><span class="dots" aria-hidden="true">${'●'.repeat(3 - used)}${'○'.repeat(used)}</span><span>${state}</span></li>`;
+    const left = 3 - callsUsed(n);
+    const on = n === phoneCard();
+    const state = S.cards.includes(n) ? '완성' : left ? `${left}번 남음` : '다 씀';
+    return `<li><button class="${on ? 'on' : ''}" data-n="${n}" aria-pressed="${on}" ${callable(n) ? '' : 'disabled'}><span>카드 ${n}</span><span class="dots" aria-hidden="true">${'●'.repeat(left)}${'○'.repeat(3 - left)}</span><span>${state}</span></button></li>`;
   }).join('')}</ul>`;
 }
 
-// 지금까지 나눈 통화를 다시 읽는다
+// 지금까지 나눈 통화를 다시 읽는다. 카드를 고르고, 통화 한 번이 한 쪽이다
 function showCallLog() {
   TW.cancel();
   const line = l => {
     const { who, body } = TW.parse(l);
     return who ? `<div class="dline ${who === '조수' ? 'me' : 'other'}"><div class="spk">${who}</div><div class="txt">${body}</div></div>` : `<p>${body}</p>`;
   };
-  const calls = cardNos().flatMap(n => Array.from({ length: S.stage[n] || 0 }, (_, i) =>
-    `<h4 class="mono accent">카드 ${n} · ${i + 1}번째 통화</h4>${C.phone[n][i + 1].map(line).join('')}`));
+  const made = cardNos().filter(n => callsUsed(n));
+  let card = made.includes(lastCall) ? lastCall : made[0];
+  let page = 1;
   const modal = $('#phone-modal');
   modal.hidden = false;
   modal.innerHTML = `
     <div class="modal-box" role="dialog" aria-label="지난 통화">
       <div class="panel-title">${icon('phone')}<h3>지난 통화</h3></div>
-      <div class="log">${calls.join('')}</div>
+      <div class="filters log-tabs">${made.map(n => `<button class="filter" data-n="${n}">카드 ${n}</button>`).join('')}</div>
+      <div class="log" id="call-page" aria-live="polite"></div>
+      <div class="pager">
+        <button class="btn small" id="prev">${icon('back')}이전</button>
+        <span class="mono" id="page-no"></span>
+        <button class="btn small" id="next">다음${icon('next')}</button>
+      </div>
       <button class="btn block" id="phone-close">닫기</button>
     </div>`;
+  const draw = () => {
+    const total = callsUsed(card);
+    $('#call-page').innerHTML = `<h4 class="mono accent">카드 ${card} · ${page}번째 통화</h4>${C.phone[card][page].map(line).join('')}`;
+    $('#page-no').textContent = `${page} / ${total}`;
+    $('#prev').disabled = page === 1;
+    $('#next').disabled = page === total;
+    modal.querySelectorAll('.log-tabs .filter').forEach(b => {
+      b.classList.toggle('on', +b.dataset.n === card);
+      b.setAttribute('aria-pressed', +b.dataset.n === card);
+    });
+    modal.querySelector('.modal-box').scrollTop = 0;
+  };
+  modal.querySelectorAll('.log-tabs .filter').forEach(b => { b.onclick = () => { card = +b.dataset.n; page = 1; draw(); }; });
+  $('#prev').onclick = () => { page--; draw(); };
+  $('#next').onclick = () => { page++; draw(); };
   $('#phone-close').onclick = () => { modal.hidden = true; };
+  draw();
 }
 
 /* ---------- 추리 (객관식) ---------- */
