@@ -108,9 +108,9 @@ function renderTitle() {
       <header class="bar mono"><span><span class="accent">●</span> 조수일지</span><span>${cur.stamp}</span></header>
       <div class="hero">
         ${BOARD}
-        <div class="badge">비 오는 날의 기록</div>
+        <div class="badge">조수 단독 수사 중</div>
         <h1>조수일지</h1>
-        <p class="sub">탐정 몰래, 조수가 쓰는 일지</p>
+        <p class="sub">별일 아닐 겁니다. 아마도.</p>
         <div class="btns">
           <button class="btn primary" id="btn-list">${icon('book')}일지 펼치기</button>
           <button class="btn" id="btn-continue" ${recent ? '' : 'disabled'}>${done ? '둘러보기' : '이어하기'}</button>
