@@ -2,9 +2,14 @@
 const TW = (() => {
   let token = null;
   const CUR = '<span class="cursor"></span>';
-  const SPEAKERS = /^(박 씨|최 사장|김 실장|조수|탐정): (.*)$/;
+  let SPEAKERS = /^(조수|탐정): (.*)$/;
+  // 사건마다 등장인물이 다르다
+  const setSpeakers = names => { SPEAKERS = new RegExp('^(' + names.join('|') + '): (.*)$'); };
 
-  const fmt = t => t.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+  // {{키|글자}} 는 눌러 볼 수 있는 키워드
+  const fmt = t => t
+    .replace(/\{\{(\w+)\|(.+?)\}\}/g, '<span class="kw" role="button" tabindex="0" data-k="$1">$2</span>')
+    .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
   const sleep = ms => new Promise(r => setTimeout(r, ms));
 
   function parse(line) {
@@ -76,5 +81,5 @@ const TW = (() => {
     }
   }
 
-  return { play, typeOne, parse, cancel, skip, busy };
+  return { play, typeOne, parse, cancel, skip, busy, setSpeakers };
 })();

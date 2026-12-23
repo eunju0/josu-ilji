@@ -1,61 +1,169 @@
 // 화면 흐름과 게임 동작
-let S = State.load();
+let C = null;              // 지금 펼친 사건
+let S = null;              // 그 사건의 진행 상태
 let view = { mode: 'map', place: null };
 let sel = [];
 let nbMsg = '';
-let storyHandler = null;
+let filter = 'all';
 
 const $ = s => document.querySelector(s);
-const esc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const detective = s => `탐정: 통화 ${s && s.phone ? '가능' : '중'}`;
+
+const ICON = {
+  back: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
+  next: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  reset: '<path d="M4 4v6h6M5 10a8 8 0 1 1 0 5"/>',
+  book: '<path d="M3 5c3-1 6-1 9 1 3-2 6-2 9-1v13c-3-1-6-1-9 1-3-2-6-2-9-1zM12 6v13"/>',
+  folder: '<path d="M3 19V5h6l2 3h9v3M3 19l3-8h16l-3 8z"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  unlock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/>',
+  eye: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  alert: '<circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/>',
+  bulb: '<path d="M9 18h6M10 21h4M8 14a6 6 0 1 1 8 0c-1 1-1 2-1 2H9s0-1-1-2z"/>',
+  list: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l1.5 1.5L11 8M7 15h4M14 9h3M14 15h3"/>',
+  umbrella: '<path d="M3 12a9 9 0 0 1 18 0zM12 12v7a2 2 0 0 0 4 0M12 3V2"/>',
+  rain: '<path d="M7 14a4 4 0 0 1 0-8 5 5 0 0 1 10 0 4 4 0 0 1 0 8zM8 17l-1 3M13 17l-1 3M18 17l-1 3"/>',
+  swap: '<path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/>',
+  phone: '<path d="M5 4h4l2 5-3 2a12 12 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>'
+};
+const icon = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
+
+// 표지 그림: 물음표를 둘러싼 증거 보드
+const BOARD = (() => {
+  const cards = [[105, 16], [194, 4], [91, 85], [294, 82], [194, 169], [288, 156]];
+  const lines = [[224, 100, 130, 28], [224, 100, 224, 6], [224, 100, 116, 88], [224, 100, 322, 85], [224, 100, 224, 171], [224, 100, 314, 158], [116, 88, 225, 19]];
+  return `<svg class="board" viewBox="0 0 448 210" role="img" aria-label="물음표를 둘러싼 증거 보드">
+    ${cards.map(([x, y]) => `<g transform="translate(${x} ${y})"><rect class="bc" width="58" height="36"/><rect class="bi" x="5" y="5" width="19" height="17"/><path class="bl" d="M29 9h23M29 16h15M5 26h34M5 31h26"/></g>`).join('')}
+    ${lines.map(([a, b, c, d]) => `<path class="thread" d="M${a} ${b}L${c} ${d}"/><circle class="pin" cx="${c}" cy="${d}" r="3.5"/>`).join('')}
+    <rect class="bc" x="196" y="69" width="56" height="72"/>
+    <path class="bi" d="M196 141v-12l17-9v-7c-12-9-10-31 11-31s23 22 11 31v7l17 9v12z"/>
+    <text x="224" y="124" text-anchor="middle">?</text>
+  </svg>`;
+})();
+
+// 새로 그린 부분을 부드럽게 나타나게 한다 (효과를 다시 재생)
+function fadeIn(el) {
+  el.classList.remove('enter');
+  void el.offsetWidth;
+  el.classList.add('enter');
+}
 
 function show(id) {
   TW.cancel();
   document.querySelectorAll('.screen').forEach(el => { el.hidden = el.id !== id; });
+  $('#phone-modal').hidden = true;
+  $('#notebook').classList.remove('open');
+  $('#scrim').hidden = true;
+  $('#nb-open').hidden = id !== 'game';
+  fadeIn($('#' + id));
   window.scrollTo(0, 0);
 }
-function persist() { State.save(S); }
-function placeById(id) { return PLACES.find(p => p.id === id); }
-function isOpen(p) { return p.lockedBy === null || S.clues.includes(p.lockedBy); }
-function visitedCount(p) { return p.choices.filter((_, i) => S.visited[p.id + ':' + i]).length; }
+function persist() { State.save(C.id, S); }
+function openCase(c) {
+  C = c;
+  S = State.load(c.id) || State.fresh();
+  TW.setSpeakers(c.speakers);
+}
 
-/* ---------- 타이틀 ---------- */
+/* ---------- 사건 상태 ---------- */
+function statusOf(i) {
+  const c = CASES[i];
+  const prev = i > 0 ? State.load(CASES[i - 1].id) : null;
+  if (c.comingSoon || (i > 0 && !(prev && prev.cleared))) return 'locked';
+  const s = State.load(c.id);
+  if (!s) return 'new';
+  return s.cleared ? 'solved' : 'active';
+}
+function clueCount(c) {
+  const s = State.load(c.id);
+  return { have: s ? s.clues.length : 0, total: c.clues ? Object.keys(c.clues).length : 0 };
+}
+// 표지의 '최근 사건': 가장 늦게 손댄 사건
+function recentCase() {
+  return CASES.filter(c => !c.comingSoon && State.load(c.id))
+    .sort((a, b) => State.load(b.id).updated - State.load(a.id).updated)[0];
+}
+
+// 저장해 둔 곳에서 이어 간다
+function resume(c) {
+  openCase(c);
+  if (!State.load(c.id)) { persist(); startPrologue(); }
+  else if (S.cleared) startSolved();
+  else if (S.screen === 'prologue') startPrologue();
+  else if (S.screen === 'deduce') startDeduce();
+  else if (S.screen === 'ending') startEnding();
+  else startGame();
+}
+
+/* ---------- 표지 ---------- */
 function renderTitle() {
   show('title');
-  const saved = State.load() || {};
-  const hasSave = !!State.load();
+  const recent = recentCase();
+  const cur = recent || CASES[0];
+  const n = clueCount(cur);
+  const done = recent && State.load(recent.id).cleared;
   $('#title').innerHTML = `
-    <div class="title-wrap">
-      <div class="stamp">비 오는 날의 기록</div>
-      <h1>조수일지</h1>
-      <p class="sub">탐정 몰래, 조수가 쓰는 일지</p>
-      <div class="title-btns">
-        <button class="pill primary" id="btn-new">[ 일지 펼치기 ]</button>
-        ${hasSave ? `<button class="pill" id="btn-continue">${saved.cleared ? '[ 둘러보기 ]' : '[ 이어하기 ]'}</button>` : ''}
-        ${hasSave ? '<button class="pill ghost" id="btn-reset">[ 초기화 ]</button>' : ''}
+    <div class="page">
+      <header class="bar mono"><span><span class="accent">●</span> 조수일지</span><span>${cur.stamp}</span></header>
+      <div class="hero">
+        ${BOARD}
+        <div class="badge">비 오는 날의 기록</div>
+        <h1>조수일지</h1>
+        <p class="sub">탐정 몰래, 조수가 쓰는 일지</p>
+        <div class="btns">
+          <button class="btn primary" id="btn-list">${icon('book')}일지 펼치기</button>
+          <button class="btn" id="btn-continue" ${recent ? '' : 'disabled'}>${done ? '둘러보기' : '이어하기'}</button>
+        </div>
+        <button class="recent" id="btn-recent">
+          ${icon('folder')}
+          <span class="grow"><b>${cur.chapter}</b><span>${cur.title}</span></span>
+          <span class="mono accent">단서 ${n.have}/${n.total}</span>
+        </button>
       </div>
+      <footer class="bar mono"><span>${detective(State.load(cur.id))}</span></footer>
     </div>`;
-  $('#btn-new').onclick = () => {
-    if (hasSave && !confirm('저장된 일지가 있습니다. 새로 시작하면 클리어 기록까지 지워집니다. 계속할까요?')) return;
-    S = State.fresh();
-    persist();
-    startPrologue();
+  $('#btn-list').onclick = renderList;
+  if (recent) $('#btn-continue').onclick = () => resume(recent);
+  $('#btn-recent').onclick = () => resume(cur);
+}
+
+/* ---------- 사건 목록 ---------- */
+function renderList() {
+  show('list');
+  const rows = CASES.map((c, i) => ({ c, st: statusOf(i) }));
+  const group = st => (st === 'new' ? 'active' : st);
+  const count = g => rows.filter(r => g === 'all' || group(r.st) === g).length;
+  const rank = { active: 0, new: 0, solved: 1, locked: 2 };
+  const shown = rows.filter(r => filter === 'all' || group(r.st) === filter).sort((a, b) => rank[a.st] - rank[b.st]);
+  const chip = { active: '진행 중', new: '새 사건', solved: '클리어', locked: icon('lock') + '잠김' };
+
+  const card = ({ c, st }) => {
+    const n = clueCount(c);
+    const locked = st === 'locked';
+    const summary = locked ? '' : c.summary;
+    const action = { active: '이어하기', new: '일지 펼치기', solved: '둘러보기' }[st];
+    const tag = locked ? 'div' : 'button';
+    return `<${tag} class="case ${st}" data-id="${c.id}">
+      <span class="case-top mono"><span><span class="no">사건 ${Number(c.no)}</span><span class="chip ${st}">${chip[st]}</span></span>
+        <span class="clue-n">${c.comingSoon ? '' : `단서 ${n.have}/${n.total}`}</span></span>
+      <span class="case-title">${c.chapter}. ${c.title}</span>
+      ${summary ? `<span class="case-desc">${summary}</span>` : ''}
+      ${locked ? '' : `<span class="case-foot"><span class="date-stamp small mono">${c.stamp}</span><span class="go">${action}${icon('next')}</span></span>`}
+    </${tag}>`;
   };
-  if (hasSave) {
-    $('#btn-continue').onclick = () => {
-      S = State.load();
-      if (S.cleared) startGame();
-      else if (S.screen === 'prologue') startPrologue();
-      else if (S.screen === 'deduce') startDeduce();
-      else if (S.screen === 'ending') startEnding();
-      else startGame();
-    };
-    $('#btn-reset').onclick = () => {
-      if (!confirm('저장된 일지를 모두 지웁니다. 초기화할까요?')) return;
-      State.clear();
-      S = null;
-      renderTitle();
-    };
-  }
+
+  $('#list').innerHTML = `
+    <div class="page">
+      <header class="bar"><button class="link brand" id="l-back">${icon('back')}조수일지</button><span class="mono">클리어 ${count('solved')}/${CASES.length}</span></header>
+      <h2 class="h-page list-title">사건 목록</h2>
+      <div class="filters">${[['all', '전체'], ['active', '진행 중'], ['solved', '클리어'], ['locked', '잠김']]
+        .map(([k, t]) => `<button class="filter ${filter === k ? 'on' : ''}" data-f="${k}" aria-pressed="${filter === k}">${t}<span class="wide-only"> (${count(k)})</span></button>`).join('')}</div>
+      <div class="cases">${shown.map(card).join('') || '<p class="muted">해당하는 사건이 없습니다.</p>'}</div>
+    </div>`;
+  $('#l-back').onclick = renderTitle;
+  document.querySelectorAll('.filter').forEach(b => { b.onclick = () => { filter = b.dataset.f; renderList(); }; });
+  document.querySelectorAll('button.case').forEach(b => { b.onclick = () => resume(CASES.find(c => c.id === b.dataset.id)); });
 }
 
 /* ---------- 쪽 넘김 (프롤로그, 엔딩) ---------- */
@@ -64,18 +172,20 @@ function playPages(pages, opts) {
   let idx = 0;
   const root = $('#story');
   root.innerHTML = `
-    <div class="story-wrap">
-      ${opts.stamp ? `<div class="date-stamp">${opts.stamp}</div>` : ''}
+    <div class="page">
+      <header class="bar"><button class="link" id="s-back">${icon('back')}사건 목록</button><span class="mono">사건 ${Number(C.no)}</span></header>
+      <div class="date-stamp mono">${C.stamp}</div>
       <div class="story-text" id="story-text"></div>
       <div class="story-foot">
-        <div class="tap-hint" id="tap-hint">▼ 화면을 누르세요</div>
-        <button class="pill primary" id="story-end" hidden>${opts.endLabel}</button>
+        <div class="tap-hint mono" id="tap-hint">▼ 화면을 누르세요</div>
+        <button class="btn primary" id="story-end" hidden>${opts.endLabel}${icon('next')}</button>
       </div>
     </div>`;
   const box = $('#story-text');
   const hint = $('#tap-hint');
   const endBtn = $('#story-end');
   endBtn.onclick = e => { e.stopPropagation(); opts.onEnd(); };
+  $('#s-back').onclick = e => { e.stopPropagation(); renderList(); };
 
   async function showPage() {
     hint.hidden = true;
@@ -101,10 +211,19 @@ function playPages(pages, opts) {
 function startPrologue() {
   S.screen = 'prologue';
   persist();
-  playPages(PROLOGUE, { stamp: '12.17 목 / 비', endLabel: '[ 조사 시작 ]', onEnd: startGame });
+  playPages(C.prologue, { endLabel: '조사 시작', onEnd: startGame });
 }
 
-/* ---------- 게임 화면 ---------- */
+/* ---------- 조사 화면 ---------- */
+const placeById = id => C.places.find(p => p.id === id);
+const isOpen = p => p.lockedBy === null || S.clues.includes(p.lockedBy);
+const visitedCount = p => p.choices.filter((_, i) => S.visited[p.id + ':' + i]).length;
+// 본 선택지 안에 아직 눌러 보지 않은 키워드가 있는가
+const unread = (p, i) => !!S.visited[p.id + ':' + i] &&
+  Object.keys(p.choices[i].keys || {}).some(k => !S.read[`${p.id}:${i}:${k}`]);
+const clueTotal = () => Object.keys(C.clues).length;
+const cardNos = () => Object.keys(C.cards).map(Number);
+
 function startGame() {
   S.screen = 'game';
   persist();
@@ -113,165 +232,201 @@ function startGame() {
   nbMsg = '';
   show('game');
   $('#game').innerHTML = `
-    <header class="top">
-      <button class="pill small ghost" id="to-title">[ 타이틀로 ]</button>
-      <div class="brand">조수일지</div>
-      <div class="status"><span class="dot"></span>탐정: 통화 중</div>
-      <button class="pill small nb-toggle" id="nb-open">[ 수첩 펴기 ]</button>
-    </header>
-    <div class="layout">
-      <main id="left"></main>
-      <aside id="notebook"></aside>
+    <div class="page">
+      <header class="bar"><button class="link" id="g-back">${icon('back')}사건 목록</button>
+        <span class="bar-right"><span class="mono accent">사건 ${Number(C.no)}</span><button class="icon-btn" id="g-reset" aria-label="초기화" title="초기화">${icon('reset')}</button></span></header>
+      <div class="date-stamp mono">${C.stamp}</div>
+      <h2 class="h-page">${C.title}</h2>
+      <main id="main"></main>
     </div>`;
-  $('#nb-open').onclick = () => $('#notebook').classList.add('open');
-  $('#to-title').onclick = () => { TW.cancel(); renderTitle(); };
-  renderLeft();
+  $('#g-back').onclick = renderList;
+  $('#g-reset').onclick = () => {
+    if (!confirm('저장된 일지를 모두 지웁니다. 초기화할까요?')) return;
+    State.clear(C.id);
+    openCase(C);
+    persist();
+    startPrologue();
+  };
+  renderMain();
   renderNotebook();
 }
 
-function renderLeft() {
+function renderMain() {
   TW.cancel();
   if (view.mode === 'map') renderMap();
   else renderPlace(placeById(view.place));
+  fadeIn($('#main'));
 }
 
+// 만든 추리 카드
+const backRecords = () => S.cards.map(n => `
+  <section class="panel unlocked">
+    <div class="panel-title">${icon('eye')}<h3>추리 카드 ${n}</h3></div>
+    <p class="muted">${C.cards[n].text}</p>
+  </section>`).join('');
+
 function renderMap() {
-  $('#left').onclick = null;
   const room = id => {
     const p = placeById(id);
-    const open = isOpen(p);
+    if (!isOpen(p)) return `<div class="room locked" aria-label="잠긴 장소">${icon('lock')}<small>잠김</small></div>`;
     const total = p.choices.length;
-    if (!open) return `<div class="room locked" aria-label="잠긴 장소"><span class="bar">██████</span><small>잠김</small></div>`;
-    const done = visitedCount(p) === total;
-    return `<button class="room ${done ? 'done' : ''}" data-id="${id}"><b>${p.name}</b><small>조사 ${visitedCount(p)}/${total}</small></button>`;
+    const left = p.choices.some((_, i) => unread(p, i));
+    const done = visitedCount(p) === total && !left;
+    return `<button class="room ${done ? 'done' : ''}" data-id="${id}"><b>${p.name}</b><small class="mono">조사 ${visitedCount(p)}/${total}${left ? ' <em>· 밑줄 남음</em>' : ''}</small></button>`;
   };
-  $('#left').innerHTML = `
-    <div class="count">단서 ${S.clues.length}/10 · 추리 카드 ${S.cards.length}/3${S.cleared ? ' · 클리어' : ''}</div>
-    <div class="building">
-      <div class="floor roof"><span class="fl">옥상</span><div class="rooms">${room('roof')}</div></div>
-      <div class="floor"><span class="fl">3층</span><div class="rooms">${room('det')}${room('off3')}</div></div>
-      <div class="floor"><span class="fl">2층</span><div class="rooms">${room('off2')}</div></div>
-      <div class="floor"><span class="fl">1층</span><div class="rooms">${room('mgmt')}${room('guard')}</div></div>
-    </div>
-    <div class="log map-log" id="log"></div>`;
+  const ready = S.cards.length === cardNos().length;
+  $('#main').innerHTML = `
+    <section class="panel">
+      <div class="panel-head mono"><span class="accent">${detective(S)}</span></div>
+      <div class="building">${C.floors.map(f => `<div class="floor"><span class="fl mono">${f.label}</span><div class="rooms">${f.rooms.map(room).join('')}</div></div>`).join('')}</div>
+    </section>
+    ${backRecords()}
+    ${ready ? `<button class="btn primary block" id="go-deduce">${S.cleared ? '엔딩 다시 보기' : '추리 시작'}${icon('next')}</button>` : ''}`;
   document.querySelectorAll('.room[data-id]').forEach(b => {
-    b.onclick = () => { view = { mode: 'place', place: b.dataset.id }; renderLeft(); };
+    b.onclick = () => { view = { mode: 'place', place: b.dataset.id }; renderMain(); window.scrollTo(0, 0); };
   });
+  if (ready) $('#go-deduce').onclick = () => (S.cleared ? startSolved() : startDeduce());
 }
 
 function renderPlace(p) {
-  $('#left').onclick = null;
   const first = !S.entered[p.id];
-  $('#left').innerHTML = `
-    <div class="place-head"><span class="fl">${p.floor}</span><h2>${p.name}</h2></div>
-    <div class="log" id="log"></div>
-    <div class="count" id="count"></div>
+  $('#main').innerHTML = `
+    <section class="panel memo">
+      <div class="panel-head mono"><span class="accent">${p.floor} · ${p.name}</span><span>밑줄을 눌러 보세요</span></div>
+      <div class="log" id="log"></div>
+    </section>
+    <div id="records" aria-live="polite"></div>
+    <div class="count mono" id="count"></div>
     <div class="choices" id="choices"></div>
-    <button class="pill back" id="back">[ 돌아가기 ]</button>`;
-  $('#back').onclick = () => { view = { mode: 'map', place: null }; renderLeft(); };
+    <button class="btn small" id="back">${icon('back')}돌아가기</button>`;
+  $('#back').onclick = () => { view = { mode: 'map', place: null }; renderMain(); };
   drawChoices(p);
   TW.play($('#log'), first ? p.entry : p.revisit, { instant: !first });
   S.entered[p.id] = true;
   persist();
 }
 
-function drawChoices(p) {
-  $('#count').textContent = `조사 ${visitedCount(p)}/${p.choices.length} · 단서 ${S.clues.length}/10`;
+function drawChoices(p, current) {
+  $('#count').textContent = `조사 ${visitedCount(p)}/${p.choices.length} · 단서 ${S.clues.length}/${clueTotal()}`;
   $('#choices').innerHTML = p.choices.map((c, i) => {
     const seen = S.visited[p.id + ':' + i];
-    return `<button class="choice ${seen ? 'seen' : ''}" data-i="${i}">
-      <span class="lbl">${c.label}</span>
-      <span class="kind">${seen ? '조사함' : c.kind}</span></button>`;
+    const left = unread(p, i);
+    return `<button class="choice ${seen && !left ? 'seen' : ''} ${current === i ? 'on' : ''}" data-i="${i}">
+      <span>${c.label}</span>
+      <span class="kind mono">${left ? '밑줄 남음' : seen ? '조사함' : c.kind}</span></button>`;
   }).join('');
-  document.querySelectorAll('.choice').forEach(b => { b.onclick = () => pick(p, +b.dataset.i); });
-}
-
-// 선택지를 처음 고르면 상태를 바꾸고, 보여 줄 안내 목록을 돌려준다.
-function grant(p, i) {
-  const c = p.choices[i];
-  const key = p.id + ':' + i;
-  const notices = [];
-  if (!S.visited[key]) {
-    S.visited[key] = true;
-    if (c.clue && !S.clues.includes(c.clue)) {
-      S.clues.push(c.clue);
-      notices.push({ cls: 'clue-note', t: `▸ 수첩에 적었습니다 · 단서 ${NUM[c.clue]} ${CLUES[c.clue].name}` });
-      if (CLUE_UNLOCK[c.clue]) notices.push({ cls: 'unlock-note', t: CLUE_UNLOCK[c.clue] });
-    }
-    if (c.unlockPhone && !S.phone) {
-      S.phone = true;
-      notices.push({ cls: 'unlock-note', t: UNLOCK_TEXT.phone });
-    }
-    persist();
-    renderNotebook();
-  } else if (c.clue) {
-    notices.push({ cls: 'clue-note dim', t: `▸ 이미 수첩에 적은 단서입니다 · ${NUM[c.clue]} ${CLUES[c.clue].name}` });
-  }
-  return notices;
-}
-
-function appendNotices(box, notices) {
-  for (const n of notices) {
-    const el = document.createElement('p');
-    el.className = 'notice ' + n.cls;
-    if (n.cls === 'unlock-note') {
-      const tag = document.createElement('i');
-      tag.textContent = '열림';
-      el.appendChild(tag);
-      el.appendChild(document.createTextNode(n.t));
-    } else {
-      el.textContent = n.t;
-    }
-    box.appendChild(el);
-  }
+  document.querySelectorAll('#choices .choice').forEach(b => { b.onclick = () => pick(p, +b.dataset.i); });
 }
 
 async function pick(p, i) {
   const c = p.choices[i];
-  const seen = !!S.visited[p.id + ':' + i];
-  const notices = grant(p, i);
-  drawChoices(p);
+  const key = p.id + ':' + i;
+  const seen = !!S.visited[key];
+  S.visited[key] = true;
+  let unlockedPhone = false;
+  if (c.unlockPhone && !S.phone) { S.phone = true; unlockedPhone = true; }
+  persist();
+  renderNotebook();
+  drawChoices(p, i);
+  $('#records').innerHTML = '';
+
   const log = $('#log');
+  fadeIn(log);
+  // 키워드를 누르면 기록이 열린다
+  const onKey = e => {
+    const kw = e.target.closest('.kw');
+    if (kw) openRecord(p, i, kw.dataset.k);
+  };
+  log.onclick = onKey;
+  log.onkeydown = e => {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('.kw')) { e.preventDefault(); onKey(e); }
+  };
+  log.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   const done = await TW.play(log, c.lines, { instant: seen });
-  if (done) appendNotices(log, notices);
+  if (!done) return;
+  markRead(p, i);
+  if (unlockedPhone) notice($('#records'), C.unlockText.phone);
+}
+
+// 이미 눌러 본 키워드는 색을 바꾼다
+function markRead(p, i) {
+  document.querySelectorAll('#log .kw').forEach(el => {
+    el.classList.toggle('read', !!S.read[`${p.id}:${i}:${el.dataset.k}`]);
+  });
+}
+
+function notice(box, text) {
+  const el = document.createElement('p');
+  el.className = 'notice unlock-note';
+  el.innerHTML = `<i class="mono">열림</i>${esc(text)}`;
+  box.appendChild(el);
+}
+
+function openRecord(p, i, k) {
+  const key = p.choices[i].keys[k];
+  const item = key.clue ? { clue: key.clue, title: key.title || C.clues[key.clue].name, text: key.text || C.clues[key.clue].desc } : key;
+  const box = $('#records');
+  S.read[`${p.id}:${i}:${k}`] = true;
+  let added = false;
+  if (item.clue && !S.clues.includes(item.clue)) { S.clues.push(item.clue); added = true; }
+  persist();
+
+  let card = box.querySelector(`[data-k="${k}"]`);
+  if (!card) {
+    card = document.createElement('section');
+    card.className = 'panel record' + (item.clue ? ' key' : '');
+    card.dataset.k = k;
+    const clueLine = item.clue
+      ? `<p class="clue-note mono">▸ ${added ? '수첩에 적었습니다' : '이미 수첩에 적은 단서입니다'} · 단서 ${item.clue} ${C.clues[item.clue].name}</p>` : '';
+    card.innerHTML = `
+      <div class="panel-title">${icon('eye')}<h3>${item.title}</h3>${item.clue ? `<span class="tag mono">단서 ${item.clue}</span>` : ''}</div>
+      <p>${item.text}</p>${clueLine}`;
+    box.appendChild(card);
+    if (added && C.clueUnlock[item.clue]) notice(box, C.clueUnlock[item.clue]);
+  }
+  card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  markRead(p, i);
+  drawChoices(p, i);
+  renderNotebook();
 }
 
 /* ---------- 수첩 ---------- */
+function openNotebook(open) {
+  $('#notebook').classList.toggle('open', open);
+  $('#scrim').hidden = !open;
+}
+
 function renderNotebook() {
   const nb = $('#notebook');
-  if (!nb) return;
-  const wasOpen = nb.classList.contains('open');
-  const slots = [];
-  for (let id = 1; id <= 10; id++) {
-    if (S.clues.includes(id)) {
-      const c = CLUES[id];
-      slots.push(`<button class="clue ${sel.includes(id) ? 'sel' : ''}" data-id="${id}">
-        <span class="cn">${NUM[id]}</span>
-        <span class="ct"><b>${c.name}</b><small>${c.src}</small><em>${c.desc}</em></span></button>`);
-    } else {
-      slots.push(`<div class="clue empty"><span class="cn">${NUM[id]}</span><span class="ct"><b>? ? ?</b></span></div>`);
-    }
-  }
-  const cards = [1, 2, 3].map(n => S.cards.includes(n)
-    ? `<div class="card made"><span class="cn">${n}</span><span>${CARDS[n].text}</span></div>`
-    : `<div class="card"><span class="cn">${n}</span><span class="faint">${CARDS[n].hint}</span></div>`).join('');
+  const total = clueTotal();
+  $('#nb-open').innerHTML = `${icon('list')}수첩 펴기<span class="count-pill mono">${S.clues.length}/${total}</span>`;
+  const slots = Object.keys(C.clues).map(Number).map(id => {
+    if (!S.clues.includes(id)) return `<div class="clue empty"><span class="cn mono">${id}</span><span class="ct"><b>? ? ?</b></span></div>`;
+    const c = C.clues[id];
+    return `<button class="clue ${sel.includes(id) ? 'sel' : ''}" data-id="${id}" aria-pressed="${sel.includes(id)}">
+      <span class="cn mono">${id}</span><span class="ct"><b>${c.name}</b><small>${c.src}</small><em>${c.desc}</em></span></button>`;
+  }).join('');
+  const cards = cardNos().map(n => S.cards.includes(n)
+    ? `<div class="card made"><span class="cn mono">${n}</span><span>${C.cards[n].text}</span></div>`
+    : `<div class="card"><span class="cn mono">${n}</span><span class="faint">${C.cards[n].hint}</span></div>`).join('');
+  const ready = S.cards.length === cardNos().length;
+  const scroll = nb.scrollTop;
   nb.innerHTML = `
-    <div class="nb-head"><h3>수첩</h3><button class="pill small nb-close" id="nb-close">[ 닫기 ]</button></div>
-    <div class="nb-sec">단서 ${S.clues.length}/10</div>
+    <div class="nb-head"><h3>수첩</h3><button class="btn small" id="nb-close">닫기</button></div>
+    <div class="nb-sec mono">단서 ${S.clues.length}/${total}</div>
     <p class="nb-guide">단서 두 개를 골라 [ 조합하기 ]를 누르면 추리 카드가 만들어집니다.</p>
-    <div class="clues">${slots.join('')}</div>
-    <div class="nb-msg" id="nb-msg">${esc(nbMsg)}</div>
-    <button class="pill primary wide" id="combine" ${sel.length === 2 ? '' : 'disabled'}>[ 조합하기 ]</button>
-    <div class="nb-sec">추리 카드 ${S.cards.length}/3</div>
+    <div class="clues">${slots}</div>
+    <div class="nb-msg" role="status">${esc(nbMsg)}</div>
+    <button class="btn primary block" id="combine" ${sel.length === 2 ? '' : 'disabled'}>조합하기</button>
+    <div class="nb-sec mono">추리 카드 ${S.cards.length}/${cardNos().length}</div>
     <div class="cards">${cards}</div>
-    ${S.phone ? '<p class="nb-guide">추리 카드마다 탐정님께 전화를 세 번까지 걸 수 있습니다. 카드를 만들면 다음 카드 차례에 다시 걸 수 있습니다.</p>' : ''}
-    <div class="nb-actions">
-      <button class="pill wide ${phoneReady() ? '' : 'locked'}" id="phone-btn">[ 탐정님께 전화 ]</button>
-      ${S.phone && phoneCard() ? `<div class="call-info">카드 ${phoneCard()} · 남은 전화 ${3 - callsUsed()}번</div>` : ''}
-      <button class="pill primary wide" id="deduce-btn" ${S.cards.length === 3 ? '' : 'disabled'}>${S.cleared ? '[ 엔딩 다시 보기 ]' : '[ 추리 시작 ]'}</button>
-    </div>`;
-  if (wasOpen) nb.classList.add('open');
-  $('#nb-close').onclick = () => nb.classList.remove('open');
+    ${S.phone ? '<p class="nb-guide">전화는 추리 카드 한 장마다 3번씩, 모두 9번까지 걸 수 있습니다. 카드 하나를 완성하면 다음 카드의 전화 3번이 새로 열립니다.</p>' : ''}
+    <button class="btn block ${phoneReady() ? '' : 'locked'}" id="phone-btn">${icon('phone')}탐정님께 전화</button>
+    ${S.phone ? callTable() : ''}
+    ${Object.keys(S.stage).length ? '<button class="btn block" id="log-btn">지난 통화 보기</button>' : ''}
+    <button class="btn primary block" id="deduce-btn" ${ready ? '' : 'disabled'}>${S.cleared ? '엔딩 다시 보기' : '추리 시작'}</button>`;
+  nb.scrollTop = scroll;
+  $('#nb-close').onclick = () => openNotebook(false);
   nb.querySelectorAll('button.clue').forEach(b => {
     b.onclick = () => {
       const id = +b.dataset.id;
@@ -283,13 +438,14 @@ function renderNotebook() {
   });
   $('#combine').onclick = combine;
   $('#phone-btn').onclick = callDetective;
-  $('#deduce-btn').onclick = () => (S.cleared ? startEnding() : startDeduce());
+  if ($('#log-btn')) $('#log-btn').onclick = showCallLog;
+  $('#deduce-btn').onclick = () => (S.cleared ? startSolved() : startDeduce());
 }
 
 function combine() {
   const [a, b] = sel.slice().sort((x, y) => x - y);
-  const n = [1, 2, 3].find(k => CARDS[k].pair[0] === a && CARDS[k].pair[1] === b);
-  if (!n) nbMsg = MUTTER;
+  const n = cardNos().find(k => C.cards[k].pair[0] === a && C.cards[k].pair[1] === b);
+  if (!n) nbMsg = C.mutter;
   else if (S.cards.includes(n)) nbMsg = '이미 이어 본 조합입니다.';
   else {
     S.cards.push(n);
@@ -304,37 +460,64 @@ function combine() {
 
 /* ---------- 전화 ---------- */
 // 전화를 걸 차례인 카드: 아직 만들지 못한 카드 중 번호가 가장 작은 것
-function phoneCard() { return [1, 2, 3].find(n => !S.cards.includes(n)); }
+function phoneCard() { return cardNos().find(n => !S.cards.includes(n)); }
 function callsUsed() { return S.stage[phoneCard()] || 0; }
 function phoneReady() { return S.phone && !!phoneCard() && callsUsed() < 3; }
+const NO_MORE = '이 카드의 전화 3번을 모두 썼습니다. 이 카드를 완성하면 다음 카드의 전화 3번이 열립니다.';
 
-async function callDetective() {
-  if (!S.phone) { nbMsg = '탐정사무소에 가 봐야겠습니다.'; renderNotebook(); return; }
+function callDetective() {
+  const say = msg => { nbMsg = msg; renderNotebook(); };
+  if (!S.phone) return say('탐정사무소에 가 봐야겠습니다.');
   const card = phoneCard();
-  if (!card) { nbMsg = '이제 전화로 여쭐 것은 없습니다.'; renderNotebook(); return; }
-  if (callsUsed() >= 3) {
-    nbMsg = '이 카드에 걸 수 있는 전화를 모두 걸었습니다. 카드를 만들면 다음 카드 차례에 다시 걸 수 있습니다.';
-    renderNotebook();
-    return;
-  }
+  if (!card) return say('이제 전화로 여쭐 것은 없습니다.');
+  if (callsUsed() >= 3) return say(NO_MORE);
   const stage = callsUsed() + 1;
   S.stage[card] = stage;
-  nbMsg = stage === 3 ? '이 카드에 걸 수 있는 전화를 모두 걸었습니다. 카드를 만들면 다음 카드 차례에 다시 걸 수 있습니다.' : '';
   persist();
-  renderNotebook();
+  say(stage === 3 ? NO_MORE : '');
+  TW.cancel();
   const modal = $('#phone-modal');
   modal.hidden = false;
   modal.innerHTML = `
-    <div class="modal-box">
-      <div class="modal-title">☎ 탐정님께 전화</div>
+    <div class="modal-box" role="dialog" aria-label="탐정님께 전화">
+      <div class="panel-title">${icon('phone')}<h3>탐정님께 전화</h3></div>
       <div class="log" id="phone-log"></div>
-      <button class="pill" id="phone-close">[ 끊기 ]</button>
+      <button class="btn block" id="phone-close">끊기</button>
     </div>`;
   $('#phone-close').onclick = () => { TW.cancel(); modal.hidden = true; };
-  TW.play($('#phone-log'), PHONE[card][stage]);
+  TW.play($('#phone-log'), C.phone[card][stage]);
 }
 
-/* ---------- 추리 ---------- */
+// 카드별로 남은 전화를 한눈에
+function callTable() {
+  return `<ul class="call-table">${cardNos().map(n => {
+    const used = S.stage[n] || 0;
+    const state = S.cards.includes(n) ? '완성' : n === phoneCard() ? `${3 - used}번 남음` : '대기';
+    return `<li class="${n === phoneCard() ? 'on' : ''}"><span>카드 ${n}</span><span class="dots" aria-hidden="true">${'●'.repeat(3 - used)}${'○'.repeat(used)}</span><span>${state}</span></li>`;
+  }).join('')}</ul>`;
+}
+
+// 지금까지 나눈 통화를 다시 읽는다
+function showCallLog() {
+  TW.cancel();
+  const line = l => {
+    const { who, body } = TW.parse(l);
+    return who ? `<div class="dline ${who === '조수' ? 'me' : 'other'}"><div class="spk">${who}</div><div class="txt">${body}</div></div>` : `<p>${body}</p>`;
+  };
+  const calls = cardNos().flatMap(n => Array.from({ length: S.stage[n] || 0 }, (_, i) =>
+    `<h4 class="mono accent">카드 ${n} · ${i + 1}번째 통화</h4>${C.phone[n][i + 1].map(line).join('')}`));
+  const modal = $('#phone-modal');
+  modal.hidden = false;
+  modal.innerHTML = `
+    <div class="modal-box" role="dialog" aria-label="지난 통화">
+      <div class="panel-title">${icon('phone')}<h3>지난 통화</h3></div>
+      <div class="log">${calls.join('')}</div>
+      <button class="btn block" id="phone-close">닫기</button>
+    </div>`;
+  $('#phone-close').onclick = () => { modal.hidden = true; };
+}
+
+/* ---------- 추리 (객관식) ---------- */
 function shuffle(a) {
   a = a.slice();
   for (let i = a.length - 1; i > 0; i--) {
@@ -344,67 +527,112 @@ function shuffle(a) {
   return a;
 }
 
+// 추리를 시작할 때 펼쳐 놓는 카드 세 장
+const CARD_ICONS = ['umbrella', 'rain', 'swap'];
+const deduceCards = () => `<div class="dcards">${cardNos().map((n, i) => `
+  <article class="dcard">
+    <div class="dtop"><b class="mono">${n}</b>${icon(CARD_ICONS[i % CARD_ICONS.length])}</div>
+    <p>${C.cards[n].text}</p>
+    <div class="dfoot mono"><span>사건 ${Number(C.no)}</span><span class="accent">CARD 0${n}</span></div>
+  </article>`).join('')}</div>`;
+
 function startDeduce() {
   S.screen = 'deduce';
   persist();
   show('deduce');
-  $('#phone-modal').hidden = true;
   $('#deduce').innerHTML = `
-    <div class="deduce-wrap">
-      <div class="deduce-top"><div class="brand">조수일지</div><button class="pill small ghost" id="d-title">[ 타이틀로 ]</button></div>
-      <div class="dcards">${[1, 2, 3].map(n => `<div class="dcard"><div class="dn">${n}</div><div class="dl"></div><div class="dt">${CARDS[n].text}</div><div class="dk">CARD 0${n}</div></div>`).join('')}</div>
-      <div class="log" id="d-intro"></div>
-      <div id="d-body"></div>
+    <div class="page">
+      <header class="bar"><button class="link" id="d-back">${icon('back')}사건 목록</button><span class="mono accent">사건 ${Number(C.no)}</span></header>
+      <div class="date-stamp mono">${C.stamp}</div>
+      <h2 class="h-page">${C.title}</h2>
+      ${deduceCards()}
+      <section class="panel" id="d-body"></section>
     </div>`;
-  $('#d-title').onclick = () => { TW.cancel(); renderTitle(); };
-  TW.play($('#d-intro'), [DEDUCE.intro]);
+  $('#d-back').onclick = renderList;
   askQuestion(0);
 }
 
 function askQuestion(qi) {
-  const q = DEDUCE.questions[qi];
-  const body = $('#d-body');
-  body.innerHTML = `
-    <h2 class="q">질문 ${qi + 1}. ${q.q}</h2>
-    <div class="choices" id="d-opts"></div>
-    <div class="reaction" id="d-react"></div>
-    <div class="d-next" id="d-next"></div>`;
+  const q = C.deduce.questions[qi];
+  const last = qi === C.deduce.questions.length - 1;
+  $('#d-body').innerHTML = `
+    <p class="muted">${C.deduce.intro}</p>
+    <h3 class="q">질문 ${qi + 1}. ${q.q}</h3>
+    <div class="choices" id="d-opts" role="group" aria-label="추리 보기"></div>
+    <div id="d-result" aria-live="polite"></div>`;
   const opts = $('#d-opts');
+  fadeIn($('#d-body'));
+
   shuffle(q.options).forEach(o => {
     const b = document.createElement('button');
     b.className = 'choice';
-    b.innerHTML = `<span class="lbl">${o.t}</span>`;
+    b.innerHTML = `<span>${o.t}</span>`;
     b.onclick = () => {
-      const r = $('#d-react');
-      r.className = 'reaction ' + (o.ok ? 'ok' : 'no');
-      TW.play(r, ['조수: ' + o.r]);
+      const res = $('#d-result');
+      opts.querySelectorAll('.choice').forEach(x => x.classList.remove('wrong'));
       if (o.ok) {
+        b.classList.add('right');
         opts.querySelectorAll('.choice').forEach(x => { x.disabled = true; });
-        const nxt = document.createElement('button');
-        nxt.className = 'pill primary';
-        nxt.textContent = qi === DEDUCE.questions.length - 1 ? '[ 일지 마무리 ]' : '[ 다음 ]';
-        nxt.onclick = () => (qi === DEDUCE.questions.length - 1 ? startEnding() : askQuestion(qi + 1));
-        $('#d-next').appendChild(nxt);
+        res.innerHTML = `<div class="result ok"><p>조수: ${o.r}</p></div>
+          <button class="btn primary block" id="d-next">${last ? '일지 마무리' : '다음'}${icon('next')}</button>`;
+        $('#d-next').onclick = () => (last ? startEnding() : askQuestion(qi + 1));
       } else {
-        b.classList.add('seen');
+        b.classList.add('wrong', 'seen');
+        res.innerHTML = `<div class="result no">${icon('alert')}<p>조수: ${o.r}</p></div>`;
       }
+      res.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     };
     opts.appendChild(b);
   });
 }
 
-/* ---------- 엔딩 ---------- */
+/* ---------- 엔딩과 해결 화면 ---------- */
 function startEnding() {
   if (!S.cleared) S.screen = 'ending';
   persist();
-  $('#phone-modal').hidden = true;
+  const e = C.ending;
   const used = Object.keys(S.stage).length > 0;
-  const pages = [[ENDING_FIRST], [used ? ENDING_CALL_USED : ENDING_CALL_UNUSED], ...ENDING_REST];
-  playPages(pages, {
-    stamp: '12.17 목 / 비',
-    endLabel: '[ 타이틀로 ]',
-    onEnd: () => { S.cleared = true; S.screen = 'game'; persist(); renderTitle(); }
+  playPages([[e.first], [used ? e.callUsed : e.callUnused], ...e.rest], {
+    endLabel: '다음',
+    onEnd: () => { S.cleared = true; S.screen = 'game'; persist(); startSolved(); }
   });
 }
 
+function startSolved() {
+  show('solved');
+  const e = C.ending;
+  const n = clueCount(C);
+  $('#solved').innerHTML = `
+    <div class="page">
+      <header class="bar"><button class="link" id="v-back">${icon('back')}사건 목록</button><span class="mono accent">사건 ${Number(C.no)} · 클리어</span></header>
+      <div class="hero">
+        <div class="seal">${icon('unlock')}</div>
+        <div class="badge green mono">클리어</div>
+        <h2 class="h-page">${C.chapter}. ${C.title}</h2>
+        <p class="answer">${e.first.replace(/ 그때 전화가 울립니다\.$/, '')}</p>
+        <section class="panel diary">
+          <div class="panel-title">${icon('book')}<h3>조수일지</h3><span class="tag mono">${C.stamp}</span></div>
+          <p>${e.rest[e.rest.length - 1][0]}</p>
+          ${(C.diary || []).map(t => `<p>${t}</p>`).join('')}
+          <div class="case-foot mono"><span>단서 ${n.have}/${n.total}</span><span class="accent">추리 카드 ${S.cards.length}/${cardNos().length}</span></div>
+        </section>
+        <div class="btns">
+          <button class="btn primary" id="v-title">타이틀로</button>
+          <button class="btn" id="v-again">둘러보기</button>
+        </div>
+      </div>
+    </div>`;
+  $('#v-back').onclick = renderList;
+  $('#v-title').onclick = renderTitle;
+  $('#v-again').onclick = startGame;
+}
+
+/* ---------- 시작 ---------- */
+$('#nb-open').onclick = () => openNotebook(true);
+$('#scrim').onclick = () => openNotebook(false);
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (!$('#phone-modal').hidden) { TW.cancel(); $('#phone-modal').hidden = true; }
+  else openNotebook(false);
+});
 renderTitle();

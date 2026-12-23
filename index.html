@@ -6,18 +6,25 @@
 <title>조수일지</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Nanum+Myeongjo:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <div id="app">
   <section id="title" class="screen"></section>
+  <section id="list" class="screen"></section>
   <section id="story" class="screen"></section>
   <section id="game" class="screen"></section>
   <section id="deduce" class="screen"></section>
+  <section id="solved" class="screen"></section>
+  <button id="nb-open" class="fab" hidden></button>
+  <div id="scrim" hidden></div>
+  <aside id="notebook" aria-label="수첩"></aside>
   <div id="phone-modal" class="modal" hidden></div>
 </div>
-<script src="js/data.js"></script>
+<script src="js/registry.js"></script>
+<script src="js/cases/case01.js"></script>
+<script src="js/cases/upcoming.js"></script>
 <script src="js/state.js"></script>
 <script src="js/typewriter.js"></script>
 <script src="js/main.js"></script>
