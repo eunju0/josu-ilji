@@ -5,6 +5,7 @@ const State = (() => {
   const fresh = () => ({
     screen: 'prologue',
     clues: [],
+    opened: [],    // 키워드로 연 장소
     visited: {},
     entered: {},
     read: {},      // 눌러 본 키워드 'place:i:key'

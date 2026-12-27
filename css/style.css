@@ -78,8 +78,7 @@ footer.bar { margin-top: auto; border-top: 1px solid var(--line); padding-top: 4
 .board .pin { fill: #f0c94a; }
 .board text { fill: #f0c02c; font: 700 52px var(--sans); }
 .badge { display: inline-block; margin-top: 24px; padding: 1px 16px; border-radius: 20px; border: 1px solid var(--yellow); background: var(--yellow-dim); color: var(--yellow-soft); font-size: 12px; }
-.hero h1 { font-size: 34px; color: var(--yellow); margin: 12px 0 2px; }
-.sub { color: var(--gray); margin: 0 0 24px; }
+.hero h1 { font-size: 34px; color: var(--yellow); margin: 12px 0 24px; }
 .recent { display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 24px; padding: 16px; text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
 .recent:hover { border-color: var(--yellow); }
 .recent > .ic { color: var(--yellow-soft); width: 20px; height: 20px; }

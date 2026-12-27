@@ -114,7 +114,6 @@ function renderTitle() {
         ${BOARD}
         <div class="badge">조수 단독 수사 중</div>
         <h1>조수일지</h1>
-        <p class="sub">별일 아닐 겁니다. 아마도.</p>
         <div class="btns">
           <button class="btn primary" id="btn-list">${icon('book')}일지 펼치기</button>
           <button class="btn" id="btn-continue" ${recent ? '' : 'disabled'}>${done ? '둘러보기' : '이어하기'}</button>
@@ -226,7 +225,9 @@ function startPrologue() {
 
 /* ---------- 조사 화면 ---------- */
 const placeById = id => C.places.find(p => p.id === id);
-const isOpen = p => p.lockedBy === null || S.clues.includes(p.lockedBy);
+// lockedBy 가 숫자면 그 단서를, 글자면 같은 이름의 unlock 키워드를 눌러야 열린다
+const isOpen = p => p.lockedBy === null ||
+  (typeof p.lockedBy === 'number' ? S.clues : S.opened).includes(p.lockedBy);
 const visitedCount = p => p.choices.filter((_, i) => S.visited[p.id + ':' + i]).length;
 // 본 선택지 안에 아직 눌러 보지 않은 키워드가 있는가
 const unread = (p, i) => !!S.visited[p.id + ':' + i] &&
@@ -374,6 +375,8 @@ function openRecord(p, i, k) {
   S.read[`${p.id}:${i}:${k}`] = true;
   let added = false;
   if (item.clue && !S.clues.includes(item.clue)) { S.clues.push(item.clue); added = true; }
+  const opens = key.unlock && !S.opened.includes(key.unlock);
+  if (opens) S.opened.push(key.unlock);
   persist();
 
   let card = box.querySelector(`[data-k="${k}"]`);
@@ -388,6 +391,7 @@ function openRecord(p, i, k) {
       <p>${item.text}</p>${clueLine}`;
     box.appendChild(card);
     if (added && C.clueUnlock[item.clue]) notice(box, C.clueUnlock[item.clue]);
+    if (opens) notice(box, C.unlockText[key.unlock]);
   }
   card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   markRead(p, i);
@@ -566,7 +570,7 @@ function shuffle(a) {
 const CARD_ICONS = ['umbrella', 'rain', 'swap'];
 const deduceCards = () => `<div class="dcards">${cardNos().map((n, i) => `
   <article class="dcard">
-    <div class="dtop"><b class="mono">${n}</b>${icon(CARD_ICONS[i % CARD_ICONS.length])}</div>
+    <div class="dtop"><b class="mono">${n}</b>${icon((C.icons || CARD_ICONS)[i % CARD_ICONS.length])}</div>
     <p>${C.cards[n].text}</p>
     <div class="dfoot mono"><span>사건 ${Number(C.no)}</span><span class="accent">CARD 0${n}</span></div>
   </article>`).join('')}</div>`;
