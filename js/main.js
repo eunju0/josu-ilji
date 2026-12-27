@@ -440,7 +440,7 @@ function renderNotebook() {
     <button class="btn primary block" id="combine" ${sel.length === 2 ? '' : 'disabled'}>조합하기</button>
     <div class="nb-sec mono">추리 카드 ${S.cards.length}/${cardNos().length}</div>
     <div class="cards">${cards}</div>
-    ${S.phone ? '<p class="nb-guide">전화는 추리 카드 한 장마다 3번씩, 모두 9번까지 걸 수 있습니다. 힌트가 필요한 카드를 골라 전화하세요.</p>' : ''}
+    ${S.phone ? '<p class="nb-guide">전화는 추리 카드 한 장마다 3번씩, 총 9번까지 걸 수 있습니다. 힌트가 필요한 카드를 골라 전화하세요.</p>' : ''}
     <button class="btn block ${phoneReady() ? '' : 'locked'}" id="phone-btn">${icon('phone')}탐정님께 전화${S.phone && phoneCard() ? ` · 카드 ${phoneCard()}` : ''}</button>
     ${S.phone ? callTable() : ''}
     ${Object.keys(S.stage).length ? '<button class="btn block" id="log-btn">지난 통화 보기</button>' : ''}
@@ -667,13 +667,13 @@ function startSolved() {
           <div class="case-foot mono"><span>단서 ${n.have}/${n.total}</span><span class="accent">추리 카드 ${S.cards.length}/${cardNos().length}</span></div>
         </section>
         <div class="btns">
-          <button class="btn primary" id="v-title">타이틀로</button>
+          <button class="btn primary" id="v-list">사건 목록으로</button>
           <button class="btn" id="v-again">둘러보기</button>
         </div>
       </div>
     </div>`;
   $('#v-back').onclick = renderList;
-  $('#v-title').onclick = renderTitle;
+  $('#v-list').onclick = renderList;
   $('#v-again').onclick = startGame;
 }
 
