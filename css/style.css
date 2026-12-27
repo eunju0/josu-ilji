@@ -70,20 +70,40 @@ footer.bar { margin-top: auto; border-top: 1px solid var(--line); padding-top: 4
 
 /* 표지 */
 .hero { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 32px 0; }
-.board { width: 100%; max-width: 448px; background: radial-gradient(circle, #22211d, #11100d); border: 1px solid var(--line); border-radius: 12px; }
-.board .bc { fill: #3a3a37; }
-.board .bi { fill: #14140f; }
-.board .bl { stroke: #0b0b09; stroke-width: 2.5; fill: none; }
-.board .thread { stroke: #e8bf4a; stroke-width: 1; fill: none; }
-.board .pin { fill: #f0c94a; }
-.board text { fill: #f0c02c; font: 700 52px var(--sans); }
-.badge { display: inline-block; margin-top: 24px; padding: 1px 16px; border-radius: 20px; border: 1px solid var(--yellow); background: var(--yellow-dim); color: var(--yellow-soft); font-size: 12px; }
-.hero h1 { font-size: 34px; color: var(--yellow); margin: 12px 0 24px; }
-.recent { display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 24px; padding: 16px; text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
-.recent:hover { border-color: var(--yellow); }
-.recent > .ic { color: var(--yellow-soft); width: 20px; height: 20px; }
-.recent .grow { display: flex; flex-direction: column; line-height: 1.5; font-size: 14px; }
-.recent .grow span { color: var(--gray); }
+.t-wrap { max-width: 1132px; min-height: 100vh; min-height: 100dvh; margin: 0 auto; padding: 0 12px; }
+.t-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 12px 0; border-bottom: 2px solid #8f8772; }
+.t-note { color: var(--faint); }
+.t-status { display: flex; justify-content: space-between; align-items: center; gap: 18px; width: 100%; }
+.t-count { color: var(--gray); }
+.t-badge { padding: 1px 16px; border-radius: 20px; border: 1px solid var(--yellow); background: var(--yellow-dim); color: var(--yellow-soft); font-size: 12px; }
+.t-hero { padding: 22px 0 20px; }
+.t-kicker { color: var(--gray); letter-spacing: 2px; }
+.t-kicker::before { content: '■ '; color: var(--yellow); letter-spacing: 0; }
+.t-copy h1 { font-size: 36px; color: var(--yellow-soft); margin: 8px 0 10px; }
+.t-tag { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 0 12px; font: 700 17px/1.75 var(--serif); color: var(--yellow-soft); }
+.t-tag mark { background: var(--yellow); color: #1b1703; border-radius: 3px; padding: 2px 8px; }
+.t-desc { color: var(--gray); margin: 0; max-width: 540px; }
+.t-art { margin: 22px 0 0; padding: 8px 8px 10px; border: 2px solid #8f8772; border-radius: 12px; background: var(--panel); }
+.t-frame { padding: 12px; border: 1px solid var(--line); border-radius: 6px; background: #11100d; }
+.t-frame img { display: block; width: 100%; height: auto; }
+.t-art figcaption { display: flex; justify-content: space-between; gap: 8px; padding: 12px 2px 0; color: var(--gray); }
+.t-art figcaption i { font-style: normal; color: var(--yellow); }
+.t-btns { display: flex; flex-direction: column; gap: 8px; margin-top: 22px; }
+.t-btns .btn { border-radius: 6px; padding: 10px 34px; gap: 10px; }
+.t-index { border-top: 1px solid var(--line); margin-top: 8px; padding: 14px 0 32px; }
+.t-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.t-index-head { color: var(--gray); letter-spacing: 2px; margin-bottom: 12px; }
+.t-case { display: flex; flex-direction: column; width: 100%; text-align: left; margin-bottom: 12px; padding: 14px 16px; background: var(--panel); border: 2px solid var(--yellow); border-radius: 10px; }
+.t-case.solved { border-color: var(--line); }
+button.t-case:hover { border-color: var(--yellow); }
+.t-case.locked { border-color: var(--line); opacity: .55; }
+.t-case .t-row > .ic { color: var(--yellow); width: 18px; height: 18px; }
+.t-chip { display: inline-block; padding: 0 9px; border: 1px solid #6b5608; border-radius: 4px; background: var(--yellow-dim); color: var(--yellow-soft); }
+.t-name { font: 700 18px/1.75 var(--serif); margin: 10px 0; }
+.t-foot { border-top: 1px solid var(--line); padding-top: 10px; min-height: 32px; color: var(--gray); }
+.t-clue { background: var(--yellow); color: #1b1703; border-radius: 4px; padding: 0 10px; font-weight: 700; }
+.t-case.locked .t-clue { background: var(--line); color: var(--gray); }
+.clear-mark { vertical-align: middle; }
 
 /* 사건 목록 */
 .filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 28px; }
@@ -268,8 +288,6 @@ button.clue:hover { border-color: var(--yellow); }
   .panel { padding: 28px 32px; margin-top: 32px; }
   .unlocked, .record { padding: 22px 24px; }
   .h-page { font-size: 30px; }
-  .hero h1 { font-size: 44px; }
-  .board { margin-bottom: 8px; }
   .btns { flex-direction: row; justify-content: center; gap: 16px; }
   .wide-only { display: inline; }
   .case { padding: 24px; }
@@ -279,6 +297,22 @@ button.clue:hover { border-color: var(--yellow); }
   .dtop b { font-size: 22px; }
   .dfoot { font-size: 12px; }
   #game .page { padding-bottom: 104px; }
+}
+/* 표지: 넓은 화면은 두 칸, 사건 목록은 숨긴다 */
+@media (min-width: 900px) {
+  .t-wrap { padding: 0 24px; }
+  .t-head { min-height: 67px; }
+  .t-status { width: auto; }
+  .t-count { border-right: 1px solid var(--line); padding-right: 18px; }
+  .t-hero { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto; align-content: center; column-gap: 48px; min-height: calc(100vh - 67px); padding: 24px 0 60px; }
+  .t-copy { grid-column: 1; grid-row: 1; align-self: end; }
+  .t-btns { grid-column: 1; grid-row: 2; align-self: start; flex-direction: row; gap: 16px; margin-top: 32px; }
+  .t-art { grid-column: 2; grid-row: 1 / 3; align-self: center; margin: 0; padding: 16px 16px 14px; }
+  .t-frame { padding: 14px 24px; }
+  .t-copy h1 { font-size: 46px; }
+  .t-tag { font-size: 22px; }
+  .t-desc { line-height: 1.95; }
+  .t-index { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }

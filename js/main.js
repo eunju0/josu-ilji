@@ -27,24 +27,12 @@ const ICON = {
   umbrella: '<path d="M3 12a9 9 0 0 1 18 0zM12 12v7a2 2 0 0 0 4 0M12 3V2"/>',
   rain: '<path d="M7 14a4 4 0 0 1 0-8 5 5 0 0 1 10 0 4 4 0 0 1 0 8zM8 17l-1 3M13 17l-1 3M18 17l-1 3"/>',
   swap: '<path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/>',
+  history: '<path d="M4 4v5h5M4.5 9a8 8 0 1 1-.3 5M12 8v4l3 2"/>',
   phone: '<path d="M5 4h4l2 5-3 2a12 12 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>'
 };
 const icon = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
 // 클리어 표시: 초록색 선으로 그린 열린 동그라미 체크
 const CLEAR_MARK = '<svg class="clear-mark" viewBox="0 0 24 24" role="img" aria-label="클리어"><path d="M20.5 9a9.5 9.5 0 1 1-4-5.4"/><path d="M7.5 11.5l4 4L22 4"/></svg>';
-
-// 표지 그림: 물음표를 둘러싼 증거 보드
-const BOARD = (() => {
-  const cards = [[105, 16], [194, 4], [91, 85], [294, 82], [194, 169], [288, 156]];
-  const lines = [[224, 100, 130, 28], [224, 100, 224, 6], [224, 100, 116, 88], [224, 100, 322, 85], [224, 100, 224, 171], [224, 100, 314, 158], [116, 88, 225, 19]];
-  return `<svg class="board" viewBox="0 0 448 210" role="img" aria-label="물음표를 둘러싼 증거 보드">
-    ${cards.map(([x, y]) => `<g transform="translate(${x} ${y})"><rect class="bc" width="58" height="36"/><rect class="bi" x="5" y="5" width="19" height="17"/><path class="bl" d="M29 9h23M29 16h15M5 26h34M5 31h26"/></g>`).join('')}
-    ${lines.map(([a, b, c, d]) => `<path class="thread" d="M${a} ${b}L${c} ${d}"/><circle class="pin" cx="${c}" cy="${d}" r="3.5"/>`).join('')}
-    <rect class="bc" x="196" y="69" width="56" height="72"/>
-    <path class="bi" d="M196 141v-12l17-9v-7c-12-9-10-31 11-31s23 22 11 31v7l17 9v12z"/>
-    <text x="224" y="124" text-anchor="middle">?</text>
-  </svg>`;
-})();
 
 // 새로 그린 부분을 부드럽게 나타나게 한다 (효과를 다시 재생)
 function fadeIn(el) {
@@ -104,30 +92,53 @@ function resume(c) {
 function renderTitle() {
   show('title');
   const recent = recentCase();
-  const cur = recent || CASES[0];
-  const n = clueCount(cur);
   const done = recent && State.load(recent.id).cleared;
+  const rows = CASES.map((c, i) => ({ c, st: statusOf(i) }));
+  const solved = rows.filter(r => r.st === 'solved').length;
+  const label = { new: '새 사건', active: '진행 중', locked: '잠김' };
+
+  // 좁은 화면에서만 보이는 사건 목록
+  const card = ({ c, st }) => {
+    const n = clueCount(c);
+    const locked = st === 'locked';
+    const tag = locked ? 'div' : 'button';
+    return `<${tag} class="t-case ${st}" data-id="${c.id}">
+      <span class="t-row"><span><span class="t-chip mono">${c.chapter}${st === 'solved' ? '' : ` · ${label[st]}`}</span>${st === 'solved' ? ` ${CLEAR_MARK}` : ''}</span>${icon(locked ? 'lock' : 'folder')}</span>
+      <span class="t-name">${c.title}</span>
+      <span class="t-row t-foot mono"><span>${locked ? '' : c.stamp}</span>${c.comingSoon ? '' : `<span class="t-clue">단서 ${n.have}/${n.total}</span>`}</span>
+    </${tag}>`;
+  };
+
   $('#title').innerHTML = `
-    <div class="page">
-      <header class="bar mono"><span><span class="accent">●</span> 조수일지</span><span>${cur.stamp}</span></header>
-      <div class="hero">
-        ${BOARD}
-        <div class="badge">조수 단독 수사 중</div>
-        <h1>조수일지</h1>
-        <div class="btns">
-          <button class="btn primary" id="btn-list">${icon('book')}일지 펼치기</button>
-          <button class="btn" id="btn-continue" ${recent ? '' : 'disabled'}>${done ? '둘러보기' : '이어하기'}</button>
+    <div class="t-wrap">
+      <header class="t-head">
+        <span class="t-note mono">조수의 비밀 기록장</span>
+        <span class="t-status"><span class="t-count mono">해결한 사건 ${solved}/${CASES.length}</span><span class="t-badge">조수 단독 수사 중</span></span>
+      </header>
+      <div class="t-hero">
+        <div class="t-copy">
+          <div class="t-kicker mono">탐정님 몰래 쓰는 기록</div>
+          <h1>조수일지</h1>
+          <p class="t-tag"><mark>사소해서 더 수상한</mark>우리 동네 작은 사건들</p>
+          <p class="t-desc">탐정님이 자리를 비운 사이, 작은 사건이 찾아옵니다. 현장을 살피고 단서를 모아 조용히 해결해 보세요.</p>
         </div>
-        <button class="recent" id="btn-recent">
-          ${icon('folder')}
-          <span class="grow"><b>${cur.chapter}</b><span>${cur.title}</span></span>
-          <span class="mono accent">단서 ${n.have}/${n.total}</span>
-        </button>
+        <figure class="t-art">
+          <div class="t-frame"><img src="img/sketch.png" width="447" height="300" alt="비 오는 날 가게 앞 우산꽂이 스케치"></div>
+          <figcaption class="mono"><span><i>▲</i> 현장 스케치: 비 오는 날의 우산꽂이</span><span>FIG. 01</span></figcaption>
+        </figure>
+        <div class="t-btns">
+          <button class="btn primary" id="btn-list">${icon('book')}일지 펼치기</button>
+          <button class="btn" id="btn-continue" ${recent ? '' : 'disabled'}>${icon('history')}${done ? '둘러보기' : '이어하기'}</button>
+        </div>
       </div>
+      <section class="t-index">
+        <div class="t-row t-index-head mono"><span>사건 목록</span><span>총 ${CASES.length}건</span></div>
+        ${rows.map(card).join('')}
+      </section>
     </div>`;
   $('#btn-list').onclick = renderList;
   if (recent) $('#btn-continue').onclick = () => resume(recent);
-  $('#btn-recent').onclick = () => resume(cur);
+  document.querySelectorAll('button.t-case').forEach(b => { b.onclick = () => resume(CASES.find(c => c.id === b.dataset.id)); });
 }
 
 /* ---------- 사건 목록 ---------- */
